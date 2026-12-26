@@ -3,7 +3,9 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import type { AssessmentDraft } from '@/store/types'
-import { blockers, durations, localDate, platforms, stages, stepErrors, titles } from './assessment'
+import {
+  blockers, durations, localDate, normalizeProject, platforms, selectPlatform, stages, stepErrors, titles,
+} from './assessment'
 import { Choices } from './Choices'
 
 interface StartProps {
@@ -28,7 +30,7 @@ export function ProjectStart({
 
   function goTo(next: AssessmentDraft['step']) {
     setSubmitted(false)
-    onSave({ ...draft, step: next })
+    onSave({ ...draft, step: next, project: step === 1 ? normalizeProject(project) : project })
   }
 
   return (
@@ -54,15 +56,25 @@ export function ProjectStart({
       </div>
 
       {step === 1 && <>
-        <Field label="Название проекта" required value={project.name ?? ''} error={errors.name}
+        <Field label="Название проекта" placeholder="Например, Finance Tracker"
+          required value={project.name ?? ''} error={errors.name}
           onChange={e => onSave({ ...draft, project: { ...project, name: e.target.value } })} />
-        <Field label="Описание (необязательно)" value={project.description ?? ''}
+        <Field label="Описание (необязательно)" placeholder="Трекер повседневных расходов"
+          value={project.description ?? ''}
           onChange={e => onSave({ ...draft, project: { ...project, description: e.target.value } })} />
-        <Field label="Зачем ты его начал?" required value={project.goal ?? ''} error={errors.goal}
+        <Field label="Цель проекта" placeholder="Понять, куда уходят деньги за неделю"
+          required value={project.goal ?? ''} error={errors.goal}
           onChange={e => onSave({ ...draft, project: { ...project, goal: e.target.value } })} />
-        <Choices label="Платформа" options={platforms} columns="grid-cols-3"
-          value={project.platform} error={errors.platform}
-          onChange={platform => onSave({ ...draft, project: { ...project, platform } })} />
+        <div className="grid gap-2">
+          <Choices label="Платформа" options={platforms} columns="grid-cols-3" showRadio
+            value={project.platform} error={errors.platform}
+            onChange={platform => onSave(selectPlatform(draft, platform))} />
+          {project.platform && (answers.ready?.publish || launchResult) && (
+            <p className="text-sm text-muted-foreground">
+              При смене платформы данные о публикации в черновике сбросятся. Укажи их заново на следующих шагах.
+            </p>
+          )}
+        </div>
       </>}
 
       {step === 2 && (

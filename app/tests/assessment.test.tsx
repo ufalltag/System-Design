@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { ProjectStart } from '@/features/onboarding/ProjectStart'
-import { localDate, stepErrors } from '@/features/onboarding/assessment'
+import { localDate, normalizeProject, platforms, selectPlatform, stepErrors } from '@/features/onboarding/assessment'
 import { createHomeStore } from '@/store/home'
 import type { AssessmentDraft } from '@/store/types'
 
@@ -52,4 +52,46 @@ test('плановая дата не раньше сегодняшней, фак
 test('граница дня определяется в местном времени', () => {
   expect(localDate(new Date(2027, 0, 1, 0, 1))).toBe('2027-01-01')
   expect(localDate(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31')
+})
+
+test('первый шаг предлагает ровно шесть платформ без предвыбранного ответа', () => {
+  expect(platforms.map(([key]) => key)).toEqual(['web', 'ios', 'android', 'desktop', 'bot', 'other'])
+  const html = renderToStaticMarkup(<ProjectStart onSave={vi.fn()} onFinish={vi.fn()} />)
+  expect(html.match(/type="radio"/g)).toHaveLength(6)
+  expect(html).not.toContain('checked=')
+})
+
+test.each(platforms)('платформа %s принимается без описания и восстанавливается', platform => {
+  const draft = selectPlatform({ ...base, project: { name: 'Проект', goal: 'Цель' } }, platform)
+  expect(stepErrors(draft, today)).toEqual({})
+  const html = renderToStaticMarkup(<ProjectStart draft={draft} onSave={vi.fn()} onFinish={vi.fn()} />)
+  const checked = html.match(/<input [^>]*checked=[^>]*>/g)
+  expect(checked).toHaveLength(1)
+  expect(checked?.[0]).toContain(`value="${platform}"`)
+})
+
+test('пустые обязательные поля отклоняются, пробелы по краям удаляются', () => {
+  const project = { name: '  ', goal: '  ', description: ' ', platform: 'ios' as const }
+  expect(stepErrors({ ...base, project }, today)).toMatchObject({
+    name: expect.any(String), goal: expect.any(String),
+  })
+  expect(normalizeProject({ ...project, name: '  Мой проект ', goal: ' Помочь друзьям ' }))
+    .toStrictEqual({ name: 'Мой проект', goal: 'Помочь друзьям', platform: 'ios' })
+  expect(normalizeProject({ ...project, description: '  Текст  ' }).description).toBe('Текст')
+})
+
+test('смена платформы сбрасывает только данные публикации черновика', () => {
+  const draft: AssessmentDraft = {
+    ...base,
+    project: { name: 'Проект', platform: 'web', goal: 'Цель', description: 'Описание' },
+    answers: { ready: { core: true, publish: true, user: true }, minutes: 15 },
+    launchResult: { date: today, users: 3 },
+  }
+  expect(selectPlatform(draft, 'web')).toBe(draft)
+  const updated = selectPlatform(draft, 'ios')
+  expect(updated.project).toEqual({ ...draft.project, platform: 'ios' })
+  expect(updated.answers).toEqual({ ready: { core: true, publish: false, user: true }, minutes: 15 })
+  expect(updated.launchResult).toBeUndefined()
+  expect(draft.launchResult?.users).toBe(3)
+  expect(draft.answers.ready?.publish).toBe(true)
 })

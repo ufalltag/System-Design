@@ -13,6 +13,28 @@ export const platforms: [Platform, string][] = [
   ['desktop', 'Desktop'], ['bot', 'Бот'], ['other', 'Другое'],
 ]
 
+export function selectPlatform(draft: AssessmentDraft, platform: Platform): AssessmentDraft {
+  const { project, answers } = draft
+  if (project.platform === platform) return draft
+
+  const updated = { ...draft, project: { ...project, platform } }
+  if (project.platform && (answers.ready?.publish || draft.launchResult)) {
+    updated.answers = { ...answers, ready: { ...answers.ready, publish: false } }
+    delete updated.launchResult
+  }
+  return updated
+}
+
+export function normalizeProject(project: AssessmentDraft['project']) {
+  const description = project.description?.trim()
+  return {
+    name: project.name?.trim(),
+    goal: project.goal?.trim(),
+    platform: project.platform,
+    ...(description ? { description } : {}),
+  }
+}
+
 export const stages: [Stage, string, string][] = [
   ['core', 'Основная функция', 'Можно пройти главный сценарий от начала до конца.'],
   ['test', 'Проверка', 'Ты проверил первый запуск и обработку ошибок.'],
