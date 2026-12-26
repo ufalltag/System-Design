@@ -10,7 +10,7 @@ import { ProjectStart } from '@/features/onboarding/ProjectStart'
 import { createHomeStore } from '@/store/home'
 import type { ProjectState } from '@/store/types'
 
-type Screen = 'home' | 'draft' | 'plan' | 'demo'
+type Screen = 'home' | 'saved' | 'draft' | 'plan' | 'demo'
 
 function Demo() {
   const [{ project, answers }] = useState(createFinanceTrackerDemo)
@@ -55,7 +55,9 @@ export function App() {
           {' '}Изменения доступны только до перезагрузки страницы.
         </p>
       )}
-      {screen === 'home' ? <Home session={personal} navigate={navigate} /> : (
+      {screen === 'home' || screen === 'saved' ? (
+        <Home session={personal} navigate={navigate} saved={screen === 'saved' && !storageError} />
+      ) : (
         <main className="mx-auto grid max-w-form gap-6 px-4 py-8">
           <div className="flex flex-wrap justify-between gap-2">
             <Button variant="outline" onClick={() => navigate('home')}>
@@ -66,10 +68,9 @@ export function App() {
               <Button variant="outline" onClick={() => navigate('plan')}>Открыть план</Button>
             )}
           </div>
-          {screen === 'draft' && <ProjectStart draft={personal.draft} onSave={draft => {
-            saveDraft(draft)
-            navigate('home')
-          }} />}
+          {screen === 'draft' && (
+            <ProjectStart draft={personal.draft} onSave={saveDraft} onFinish={() => navigate('saved')} />
+          )}
           {screen === 'plan' && personal.active && <PlanSummary active={personal.active} />}
           {screen === 'demo' && <Demo />}
         </main>

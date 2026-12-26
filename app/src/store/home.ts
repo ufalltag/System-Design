@@ -8,15 +8,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Проверяем только данные, которые читает стартовый экран и его переходы.
+function isDraft(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.project) || !isRecord(value.answers)) return false
+  const { step, project, answers, launchResult } = value
+  const optionalText = (v: unknown) => v === undefined || typeof v === 'string'
+  return typeof step === 'number' && [1, 2, 3, 4].includes(step)
+    && [project.name, project.goal, project.description, project.platform,
+      answers.blocker, answers.detail, answers.targetDate].every(optionalText)
+    && (answers.minutes === undefined || typeof answers.minutes === 'number')
+    && (answers.ready === undefined || (isRecord(answers.ready)
+      && Object.values(answers.ready).every(v => typeof v === 'boolean')))
+    && (launchResult === undefined || (isRecord(launchResult) && optionalText(launchResult.date)
+      && (launchResult.users === undefined || typeof launchResult.users === 'number')))
+}
+
 function checkHomeData(state: unknown): asserts state is PersistedState {
   if (!isRecord(state) || state.version !== 1) throw new Error('Неизвестный формат')
   const { draft, active } = state
-  if (draft !== undefined && (
-    !isRecord(draft) || typeof draft.step !== 'number' || ![1, 2, 3, 4].includes(draft.step)
-    || !isRecord(draft.project) || !isRecord(draft.answers)
-    || [draft.project.name, draft.project.goal].some(v => v !== undefined && typeof v !== 'string')
-  )) throw new Error('Некорректный черновик')
+  if (draft !== undefined && !isDraft(draft)) throw new Error('Некорректный черновик')
   if (active !== undefined && (
     !isRecord(active) || !isRecord(active.project) || !isRecord(active.answers)
     || typeof active.project.name !== 'string' || typeof active.project.goal !== 'string'

@@ -21,11 +21,12 @@ export function homeAction({ draft, active }: ProjectSession) {
 }
 
 interface HomeProps {
+  saved?: boolean
   session: ProjectSession
   navigate: (screen: 'draft' | 'plan' | 'demo') => void
 }
 
-export function Home({ session, navigate }: HomeProps) {
+export function Home({ session, navigate, saved }: HomeProps) {
   const { expanded, toggle } = useIntro()
   const action = homeAction(session)
   return (
@@ -50,7 +51,11 @@ export function Home({ session, navigate }: HomeProps) {
       <main className="mx-auto flex max-w-form flex-col items-center pb-12 pt-[8vh] text-center">
         <img src={flight} alt="" width="360" height="160" className="mb-6 max-w-full" />
         <h1 className="max-w-full text-balance">{action.title}</h1>
-        <p className="mt-4 max-w-md text-pretty text-muted-foreground">{action.detail}</p>
+        {saved ? (
+          <p role="status" className="mt-4 text-success">Анкета сохранена в этом браузере.</p>
+        ) : (
+          <p className="mt-4 max-w-md text-pretty text-muted-foreground">{action.detail}</p>
+        )}
         <div className="mt-8 flex w-full flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center sm:gap-6">
           <Button onClick={() => navigate(action.screen)}>
             {action.label}<ArrowRight aria-hidden="true" />
