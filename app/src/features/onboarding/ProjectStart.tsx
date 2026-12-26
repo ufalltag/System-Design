@@ -3,10 +3,8 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import type { AssessmentDraft } from '@/store/types'
-import {
-  blockers, durations, localDate, normalizeBlocker, normalizeProject, normalizeReadiness, normalizeSchedule,
-  platforms, selectPlatform, stepErrors, titles,
-} from './assessment'
+import { blockers, durations, localDate, normalizeReadiness, platforms, selectPlatform, stepErrors, titles } from './assessment'
+import { advanceDraft, previousDraft } from './navigation'
 import { Choices } from './Choices'
 import { ReadinessStep } from './ReadinessStep'
 
@@ -21,43 +19,37 @@ export function ProjectStart({
 }: StartProps) {
   const { step, project, answers, launchResult } = draft
   const heading = useRef<HTMLHeadingElement>(null)
-  const [submitted, setSubmitted] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const [failedAttempts, setFailedAttempts] = useState(0)
   const today = localDate()
-  const errors = submitted ? stepErrors(draft, today) : {}
+  const errors = failedAttempts ? stepErrors(draft, today) : {}
   const published = answers.ready?.publish
 
   useEffect(() => {
-    heading.current?.focus()
-  }, [step])
+    if (failedAttempts) {
+      form.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus()
+    } else {
+      heading.current?.focus()
+    }
+  }, [step, failedAttempts])
 
-  function goTo(next: AssessmentDraft['step']) {
-    setSubmitted(false)
-    let nextAnswers = answers
-    if (step === 2) nextAnswers = { ...answers, ready: normalizeReadiness(answers.ready) }
-    if (step === 3 && next === 4) nextAnswers = normalizeBlocker(answers)
-    onSave({
-      ...draft,
-      step: next,
-      project: step === 1 ? normalizeProject(project) : project,
-      answers: nextAnswers,
-    })
+  function goBack() {
+    setFailedAttempts(0)
+    onSave(previousDraft(draft))
   }
 
   return (
-    <form className="grid min-w-0 gap-6" noValidate onSubmit={event => {
+    <form ref={form} className="grid min-w-0 gap-6" noValidate onSubmit={event => {
       event.preventDefault()
-      if (Object.keys(stepErrors(draft, localDate())).length) {
-        setSubmitted(true)
-        const form = event.currentTarget
-        requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus())
+      const result = advanceDraft(draft, localDate())
+      if (result.status === 'invalid') {
+        setFailedAttempts(count => count + 1)
+        if (result.draft.step !== step) onSave(result.draft)
         return
       }
-      if (step === 4) {
-        onSave(normalizeSchedule(draft))
-        onFinish()
-      } else {
-        goTo(step === 1 ? 2 : step === 2 ? 3 : 4)
-      }
+      setFailedAttempts(0)
+      onSave(result.draft)
+      if (result.status === 'complete') onFinish()
     }}>
       <div>
         <div aria-hidden="true" className="mb-5 flex gap-1">
@@ -149,7 +141,7 @@ export function ProjectStart({
       </>}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        {step > 1 && <Button variant="outline" onClick={() => goTo(step === 4 ? 3 : step === 3 ? 2 : 1)}>
+        {step > 1 && <Button variant="outline" onClick={goBack}>
           <ArrowLeft aria-hidden="true" />Назад
         </Button>}
         <Button type="submit" className="sm:ml-auto">
