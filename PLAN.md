@@ -3,7 +3,7 @@
 ## 1. Общая основа
 
 - [x] 1.1 Подготовить ТЗ, дизайн, архитектуру, материалы защиты и четыре командных навыка.
-- [ ] 1.2 Создать app на React, Vite и TypeScript strict под Node.js 24 LTS.
+- [x] 1.2 Создать app на React, Vite и TypeScript strict под Node.js 24 LTS.
 - [ ] 1.3 Подключить Tailwind CSS, shadcn/ui, Lucide, Zustand и Vitest. Зафиксировать package-lock.json.
 - [ ] 1.4 Настроить dev, lint, typecheck, test и build. Создать общие типы и интерфейс хранилища по архитектуре.
 - [ ] 1.5 Согласовать компоненты кнопки, поля, индикатора прогресса и строки задачи.
