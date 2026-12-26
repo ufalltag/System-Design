@@ -90,7 +90,41 @@ export function localDate(date = new Date()) {
   return local.toISOString().slice(0, 10)
 }
 
-type Errors = Partial<Record<'name' | 'goal' | 'platform' | 'blocker' | 'minutes' | 'date' | 'users', string>>
+function isProjectUrl(value: string) {
+  if (!/^https?:\/\/[^/\s]/i.test(value)) return false
+  try {
+    return Boolean(new URL(value).hostname)
+  } catch {
+    return false
+  }
+}
+
+// До завершения шага сохраняем оба варианта, чтобы можно было вернуться к шагу 2.
+export function normalizeSchedule(draft: AssessmentDraft): AssessmentDraft {
+  const answers = { ...draft.answers }
+  const updated = { ...draft, answers }
+  if (!answers.ready?.publish) {
+    delete updated.launchResult
+    return updated
+  }
+
+  delete answers.targetDate
+  const result = draft.launchResult
+  if (result) {
+    const url = result.url?.trim()
+    const reflection = result.reflection?.trim()
+    updated.launchResult = {
+      date: result.date,
+      users: result.users,
+      ...(url && { url }),
+      ...(reflection && { reflection }),
+    }
+    if (result.users !== undefined) answers.ready = { ...answers.ready, user: result.users > 0 }
+  }
+  return updated
+}
+
+type Errors = Partial<Record<'name' | 'goal' | 'platform' | 'blocker' | 'minutes' | 'date' | 'users' | 'url', string>>
 
 export function stepErrors({ step, project, answers, launchResult }: AssessmentDraft, today: string) {
   const errors: Errors = {}
@@ -105,11 +139,14 @@ export function stepErrors({ step, project, answers, launchResult }: AssessmentD
     const published = answers.ready?.publish
     const date = published ? launchResult?.date : answers.targetDate
     if (!date) errors.date = 'Укажи дату запуска'
-    else if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000')
+      || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
       errors.date = 'Проверь дату запуска'
     } else if (published && date > today) errors.date = 'Выбери сегодня или прошедшую дату'
     else if (!published && date < today) errors.date = 'Выбери сегодня или будущую дату'
     if (published) {
+      const url = launchResult?.url?.trim()
+      if (url && !isProjectUrl(url)) errors.url = 'Укажи полную ссылку с https:// или http://'
       const users = launchResult?.users
       if (users === undefined || !Number.isSafeInteger(users) || users < 0) {
         errors.users = 'Введи целое число от нуля'

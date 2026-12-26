@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import type { AssessmentDraft } from '@/store/types'
 import {
-  blockers, durations, localDate, normalizeBlocker, normalizeProject, normalizeReadiness,
+  blockers, durations, localDate, normalizeBlocker, normalizeProject, normalizeReadiness, normalizeSchedule,
   platforms, selectPlatform, stepErrors, titles,
 } from './assessment'
 import { Choices } from './Choices'
@@ -46,14 +46,18 @@ export function ProjectStart({
   return (
     <form className="grid min-w-0 gap-6" noValidate onSubmit={event => {
       event.preventDefault()
-      if (Object.keys(stepErrors(draft, today)).length) {
+      if (Object.keys(stepErrors(draft, localDate())).length) {
         setSubmitted(true)
         const form = event.currentTarget
         requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus())
         return
       }
-      if (step === 4) onFinish()
-      else goTo(step === 1 ? 2 : step === 2 ? 3 : 4)
+      if (step === 4) {
+        onSave(normalizeSchedule(draft))
+        onFinish()
+      } else {
+        goTo(step === 1 ? 2 : step === 2 ? 3 : 4)
+      }
     }}>
       <div>
         <div aria-hidden="true" className="mb-5 flex gap-1">
@@ -62,7 +66,9 @@ export function ProjectStart({
           ))}
         </div>
         <p className="mb-1 text-sm text-muted-foreground" aria-live="polite">Шаг {step} из 4</p>
-        <h1 ref={heading} tabIndex={-1} className="outline-none">{titles[step]}</h1>
+        <h1 ref={heading} tabIndex={-1} className="outline-none">
+          {step === 4 && published ? 'Результат запуска' : titles[step]}
+        </h1>
       </div>
 
       {step === 1 && <>
@@ -114,20 +120,29 @@ export function ProjectStart({
       </>}
 
       {step === 4 && <>
-        <Choices label="Сколько времени есть в день?" options={durations}
+        <Choices label="Сколько минут в день можешь уделить проекту?" options={durations}
           columns="grid-cols-2 sm:grid-cols-4" value={answers.minutes} error={errors.minutes}
           onChange={minutes => onSave({ ...draft, answers: { ...answers, minutes } })} />
         {published ? <>
           <Field type="date" label="Когда проект вышел?" required max={today}
+            hint="Выбери сегодня или прошедшую дату."
             value={launchResult?.date ?? ''} error={errors.date}
             onChange={e => onSave({ ...draft, launchResult: { ...launchResult, date: e.target.value } })} />
-          <Field type="number" label="Сколько человек попробовали продукт?" required min={0}
+          <Field type="number" label="Сколько человек попробовали продукт?" required min={0} step={1} inputMode="numeric"
+            hint={answers.ready?.user ? 'На шаге 2 отмечен первый пользователь.' : 'Если пока никто, укажи 0.'}
             value={launchResult?.users ?? ''} error={errors.users}
             onChange={e => onSave({ ...draft, launchResult: {
               ...launchResult, users: e.target.value === '' ? undefined : e.target.valueAsNumber,
             } })} />
+          <Field type="url" label="Ссылка на проект (необязательно)" placeholder="https://example.com"
+            value={launchResult?.url ?? ''} error={errors.url}
+            onChange={e => onSave({ ...draft, launchResult: { ...launchResult, url: e.target.value } })} />
+          <Field label="Что помогло запустить проект? (необязательно)"
+            value={launchResult?.reflection ?? ''}
+            onChange={e => onSave({ ...draft, launchResult: { ...launchResult, reflection: e.target.value } })} />
         </> : (
           <Field type="date" label="Когда хочешь запустить проект?" required min={today}
+            hint="Можно выбрать сегодня или любую будущую дату."
             value={answers.targetDate ?? ''} error={errors.date}
             onChange={e => onSave({ ...draft, answers: { ...answers, targetDate: e.target.value } })} />
         )}

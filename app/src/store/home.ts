@@ -18,7 +18,8 @@ function isDraft(value: unknown): boolean {
     && (answers.minutes === undefined || typeof answers.minutes === 'number')
     && (answers.ready === undefined || (isRecord(answers.ready)
       && Object.values(answers.ready).every(v => typeof v === 'boolean')))
-    && (launchResult === undefined || (isRecord(launchResult) && optionalText(launchResult.date)
+    && (launchResult === undefined || (isRecord(launchResult)
+      && [launchResult.date, launchResult.url, launchResult.reflection].every(optionalText)
       && (launchResult.users === undefined || typeof launchResult.users === 'number')))
 }
 
