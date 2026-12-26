@@ -4,7 +4,7 @@ import type { AssessmentDraft } from '@/store/types'
 export const titles = {
   1: 'О проекте',
   2: 'Что уже готово?',
-  3: 'Что мешает запуску?',
+  3: 'Что мешает сейчас?',
   4: 'Время и дата запуска',
 }
 
@@ -67,14 +67,19 @@ export function normalizeReadiness(ready: Partial<Assessment['ready']> = {}): As
 }
 
 export const blockers: [Blocker, string][] = [
-  ['order', 'Не знаю, с чего продолжить'],
+  ['order', 'Не знаю, что делать дальше'],
   ['boring', 'Остались скучные задачи'],
   ['time', 'Мало времени'],
-  ['technical', 'Застрял на технической проблеме'],
+  ['technical', 'Не получается решить техническую проблему'],
   ['audience', 'Некому показать проект'],
   ['purpose', 'Не вижу смысла продолжать'],
   ['other', 'Другое'],
 ]
+
+export function normalizeBlocker({ detail, ...answers }: AssessmentDraft['answers']) {
+  const explanation = answers.blocker === 'other' ? detail?.trim() : undefined
+  return explanation ? { ...answers, detail: explanation } : answers
+}
 
 export const durations: [Assessment['minutes'], string][] = [
   [10, '10 мин'], [15, '15 мин'], [30, '30 мин'], [60, '60 мин'],

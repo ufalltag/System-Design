@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import type { AssessmentDraft } from '@/store/types'
 import {
-  blockers, durations, localDate, normalizeProject, normalizeReadiness, platforms, selectPlatform, stepErrors, titles,
+  blockers, durations, localDate, normalizeBlocker, normalizeProject, normalizeReadiness,
+  platforms, selectPlatform, stepErrors, titles,
 } from './assessment'
 import { Choices } from './Choices'
 import { ReadinessStep } from './ReadinessStep'
@@ -31,11 +32,14 @@ export function ProjectStart({
 
   function goTo(next: AssessmentDraft['step']) {
     setSubmitted(false)
+    let nextAnswers = answers
+    if (step === 2) nextAnswers = { ...answers, ready: normalizeReadiness(answers.ready) }
+    if (step === 3 && next === 4) nextAnswers = normalizeBlocker(answers)
     onSave({
       ...draft,
       step: next,
       project: step === 1 ? normalizeProject(project) : project,
-      answers: step === 2 ? { ...answers, ready: normalizeReadiness(answers.ready) } : answers,
+      answers: nextAnswers,
     })
   }
 
@@ -92,12 +96,20 @@ export function ProjectStart({
       )}
 
       {step === 3 && <>
-        <Choices label="Выбери главное препятствие" options={blockers}
+        <Choices label="Выбери одно главное препятствие" options={blockers}
           value={answers.blocker} error={errors.blocker}
           onChange={blocker => onSave({ ...draft, answers: { ...answers, blocker } })} />
         {answers.blocker === 'other' && (
-          <Field label="Что именно мешает? (необязательно)" value={answers.detail ?? ''}
+          <Field label="Что именно мешает? (необязательно)"
+            placeholder="Например, жду доступ к магазину"
+            value={answers.detail ?? ''}
             onChange={e => onSave({ ...draft, answers: { ...answers, detail: e.target.value } })} />
+        )}
+        {answers.blocker === 'purpose' && (
+          <div role="status" className="grid gap-2 rounded-lg bg-accent p-4 text-sm">
+            {project.goal?.trim() && <p>Твоя цель — {project.goal.trim()}</p>}
+            <p>Эта цель всё ещё важна? Если она изменилась, вернись к первому шагу и уточни её.</p>
+          </div>
         )}
       </>}
 
