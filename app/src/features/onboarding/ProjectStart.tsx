@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import type { AssessmentDraft } from '@/store/types'
+import type { AssessmentDraft, AssessmentSubmission } from '@/store/types'
 import { blockers, durations, localDate, normalizeReadiness, platforms, selectPlatform, stepErrors, titles } from './assessment'
 import { advanceDraft, previousDraft } from './navigation'
 import { Choices } from './Choices'
@@ -11,7 +11,7 @@ import { ReadinessStep } from './ReadinessStep'
 interface StartProps {
   draft?: AssessmentDraft
   onSave: (draft: AssessmentDraft) => void
-  onFinish: () => void
+  onFinish: (submission: AssessmentSubmission) => void
 }
 
 export function ProjectStart({
@@ -48,8 +48,12 @@ export function ProjectStart({
         return
       }
       setFailedAttempts(0)
-      onSave(result.draft)
-      if (result.status === 'complete') onFinish()
+      if (result.status === 'complete') {
+        const { project, answers, launchResult } = result.draft
+        onFinish(launchResult ? { project, answers, launchResult } : { project, answers })
+      } else {
+        onSave(result.draft)
+      }
     }}>
       <div>
         <div aria-hidden="true" className="mb-5 flex gap-1">

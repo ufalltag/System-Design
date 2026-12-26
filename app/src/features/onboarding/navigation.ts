@@ -1,11 +1,25 @@
-import type { AssessmentDraft } from '@/store/types'
+import type { AssessmentDraft, AssessmentSubmission, ProjectSession } from '@/store/types'
 import {
   normalizeBlocker, normalizeProject, normalizeReadiness, normalizeSchedule, stepErrors,
 } from './assessment'
 
-type Transition = {
-  status: 'invalid' | 'next' | 'complete'
-  draft: AssessmentDraft
+type Transition =
+  | { status: 'invalid' | 'next'; draft: AssessmentDraft }
+  | { status: 'complete'; draft: AssessmentDraft & AssessmentSubmission }
+
+function isComplete(draft: AssessmentDraft): draft is AssessmentDraft & AssessmentSubmission {
+  const { project, answers, launchResult } = draft
+  if (!project.name || !project.goal || !project.platform || !answers.blocker || !answers.minutes) return false
+  if (!answers.ready || typeof answers.ready.publish !== 'boolean') return false
+  return answers.ready.publish
+    ? !!launchResult?.date && launchResult.users !== undefined && !answers.targetDate
+    : !!answers.targetDate && !launchResult
+}
+
+export function draftForEditing({ draft, active }: ProjectSession): AssessmentDraft | undefined {
+  if (draft || !active) return draft
+  const { project, answers, launchResult } = active
+  return { step: 1, project, answers, launchResult }
 }
 
 const previousStep = { 1: 1, 2: 1, 3: 2, 4: 3 } as const
@@ -33,5 +47,7 @@ export function advanceDraft(draft: AssessmentDraft, today: string): Transition 
   const updated = { ...draft, project, answers: normalizeBlocker(answers) }
   if (draft.step === 3) return { status: 'next', draft: { ...updated, step: 4 } }
 
-  return { status: 'complete', draft: normalizeSchedule(updated) }
+  const complete = normalizeSchedule(updated)
+  if (!isComplete(complete)) return { status: 'invalid', draft: complete }
+  return { status: 'complete', draft: complete }
 }

@@ -2,7 +2,7 @@ import { createStore } from 'zustand'
 import type { AssessmentDraft, PersistedState, ProjectStore } from './types'
 
 const key = 'shipit:v1'
-type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft'>
+type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment'>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -29,6 +29,8 @@ function checkHomeData(state: unknown): asserts state is PersistedState {
   if (draft !== undefined && !isDraft(draft)) throw new Error('Некорректный черновик')
   if (active !== undefined && (
     !isRecord(active) || !isRecord(active.project) || !isRecord(active.answers)
+    || !isDraft({ ...active, step: 1 }) || typeof active.paused !== 'boolean'
+    || !isRecord(active.answers.ready) || typeof active.answers.minutes !== 'number'
     || typeof active.project.name !== 'string' || typeof active.project.goal !== 'string'
     || !Array.isArray(active.tasks) || !active.tasks.every(t =>
       typeof t?.id === 'string' && ['pending', 'deferred', 'done'].includes(t.status))
@@ -49,11 +51,8 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
     storageError = 'read'
   }
 
-  return createStore<HomeStore>((set, get) => ({
-    personal,
-    storageError,
-    saveDraft(draft: AssessmentDraft) {
-      const updated = { ...get().personal, draft }
+  return createStore<HomeStore>((set, get) => {
+    function persist(updated: PersistedState) {
       let error = get().storageError
       if (error !== 'read') {
         try {
@@ -64,6 +63,31 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
         }
       }
       set({ personal: updated, storageError: error })
-    },
-  }))
+    }
+
+    return {
+      personal,
+      storageError,
+      saveDraft(draft: AssessmentDraft) {
+        persist({ ...get().personal, draft })
+      },
+      submitAssessment({ project, answers, launchResult }) {
+        const previous = get().personal.active
+        const tasks = previous?.tasks ?? []
+        persist({
+          version: 1,
+          active: {
+            project,
+            answers,
+            ...(launchResult && { launchResult }),
+            paused: previous?.paused ?? false,
+            ...(previous?.commitment && { commitment: previous.commitment }),
+            tasks: previous && previous.project.platform !== project.platform
+              ? tasks.filter(task => task.id !== `P-${previous.project.platform}`)
+              : tasks,
+          },
+        })
+      },
+    }
+  })
 }

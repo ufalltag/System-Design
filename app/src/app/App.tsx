@@ -3,14 +3,14 @@ import { useStore } from 'zustand'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { Progress } from '@/components/ui/progress'
+import { ProjectSummary } from '@/features/onboarding/ProjectSummary'
 import { createFinanceTrackerDemo } from '@/data/finance-tracker'
+import { draftForEditing } from '@/features/onboarding/navigation'
 import { Home } from '@/features/onboarding/Home'
 import { ProjectStart } from '@/features/onboarding/ProjectStart'
 import { createHomeStore } from '@/store/home'
-import type { ProjectState } from '@/store/types'
 
-type Screen = 'home' | 'saved' | 'draft' | 'plan' | 'demo'
+type Screen = 'home' | 'draft' | 'plan' | 'demo'
 
 function Demo() {
   const [{ project, answers }] = useState(createFinanceTrackerDemo)
@@ -30,21 +30,9 @@ function Demo() {
   )
 }
 
-function PlanSummary({ active }: { active: ProjectState }) {
-  return (
-    <section className="grid gap-4">
-      <h1>{active.project.name}</h1>
-      <p>{active.project.goal}</p>
-      {active.paused && <p>Проект на паузе</p>}
-      <Progress completed={active.tasks.filter(task => task.status === 'done').length}
-        total={active.tasks.length} />
-    </section>
-  )
-}
-
 export function App() {
   const [store] = useState(createHomeStore)
-  const { personal, storageError, saveDraft } = useStore(store)
+  const { personal, storageError, saveDraft, submitAssessment } = useStore(store)
   const [screen, navigate] = useState<Screen>('home')
 
   return (
@@ -55,8 +43,8 @@ export function App() {
           {' '}Изменения доступны только до перезагрузки страницы.
         </p>
       )}
-      {screen === 'home' || screen === 'saved' ? (
-        <Home session={personal} navigate={navigate} saved={screen === 'saved' && !storageError} />
+      {screen === 'home' ? (
+        <Home session={personal} navigate={navigate} />
       ) : (
         <main className="mx-auto grid max-w-form gap-6 px-4 py-8">
           <div className="flex flex-wrap justify-between gap-2">
@@ -69,9 +57,14 @@ export function App() {
             )}
           </div>
           {screen === 'draft' && (
-            <ProjectStart draft={personal.draft} onSave={saveDraft} onFinish={() => navigate('saved')} />
+            <ProjectStart draft={draftForEditing(personal)} onSave={saveDraft} onFinish={submission => {
+              submitAssessment(submission)
+              navigate('plan')
+            }} />
           )}
-          {screen === 'plan' && personal.active && <PlanSummary active={personal.active} />}
+          {screen === 'plan' && personal.active && (
+            <ProjectSummary active={personal.active} editing={!!personal.draft} onEdit={() => navigate('draft')} />
+          )}
           {screen === 'demo' && <Demo />}
         </main>
       )}
