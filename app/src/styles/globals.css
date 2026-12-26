@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --background: #fafafa;
+  --foreground: #18181b;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --primary: #5e6ad2;
+  --primary-foreground: #fff;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #eeeefa;
+  --accent-foreground: var(--foreground);
+  --border: #e4e4e7;
+  --ring: var(--primary);
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-sans: Inter, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-md: var(--radius);
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+}
