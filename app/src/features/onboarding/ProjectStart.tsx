@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import type { AssessmentDraft } from '@/store/types'
 import {
-  blockers, durations, localDate, normalizeProject, platforms, selectPlatform, stages, stepErrors, titles,
+  blockers, durations, localDate, normalizeProject, normalizeReadiness, platforms, selectPlatform, stepErrors, titles,
 } from './assessment'
 import { Choices } from './Choices'
+import { ReadinessStep } from './ReadinessStep'
 
 interface StartProps {
   draft?: AssessmentDraft
@@ -30,7 +31,12 @@ export function ProjectStart({
 
   function goTo(next: AssessmentDraft['step']) {
     setSubmitted(false)
-    onSave({ ...draft, step: next, project: step === 1 ? normalizeProject(project) : project })
+    onSave({
+      ...draft,
+      step: next,
+      project: step === 1 ? normalizeProject(project) : project,
+      answers: step === 2 ? { ...answers, ready: normalizeReadiness(answers.ready) } : answers,
+    })
   }
 
   return (
@@ -78,24 +84,11 @@ export function ProjectStart({
       </>}
 
       {step === 2 && (
-        <fieldset className="grid min-w-0 gap-2">
-          <legend className="mb-3 text-sm text-muted-foreground">
-            Отметь всё, что уже работает. Если пока ничего — просто иди дальше.
-          </legend>
-          {stages.map(([key, label, example]) => (
-            <label key={key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 hover:border-input has-checked:border-primary has-checked:bg-accent">
-              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary"
-                checked={answers.ready?.[key] ?? false}
-                onChange={e => onSave({ ...draft, answers: {
-                  ...answers, ready: { ...answers.ready, [key]: e.target.checked },
-                } })} />
-              <span className="grid gap-1">
-                <span className="font-medium">{label}</span>
-                <span className="text-sm text-muted-foreground">{example}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <ReadinessStep
+          platform={project.platform}
+          ready={normalizeReadiness(answers.ready)}
+          onChange={ready => onSave({ ...draft, answers: { ...answers, ready } })}
+        />
       )}
 
       {step === 3 && <>

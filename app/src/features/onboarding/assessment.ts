@@ -35,14 +35,36 @@ export function normalizeProject(project: AssessmentDraft['project']) {
   }
 }
 
-export const stages: [Stage, string, string][] = [
-  ['core', 'Основная функция', 'Можно пройти главный сценарий от начала до конца.'],
-  ['test', 'Проверка', 'Ты проверил первый запуск и обработку ошибок.'],
-  ['design', 'Оформление', 'Главный экран готов, есть скриншот для показа.'],
-  ['copy', 'Описание', 'Есть короткий текст о проекте и инструкция по запуску.'],
-  ['publish', 'Публикация', 'Другой человек может открыть или установить продукт.'],
-  ['user', 'Первый пользователь', 'Кто-то уже попробовал продукт, даже в закрытом тесте.'],
-]
+const publicationExamples: Record<Platform, string> = {
+  web: 'Сайт открывается по ссылке в приватном окне.',
+  ios: 'Тестировщик может установить сборку на iPhone или iPad.',
+  android: 'Тестировщик может установить сборку на Android.',
+  desktop: 'Приложение можно скачать и запустить на другом компьютере.',
+  bot: 'Бот отвечает на первую команду с другого аккаунта.',
+  other: 'Другой человек может запустить продукт по инструкции.',
+}
+
+export function readinessStages(platform: Platform = 'other'): [Stage, string, string][] {
+  return [
+    ['core', 'Основная функция', 'Человек может сам выполнить главную задачу от начала до конца.'],
+    ['test', 'Проверка', 'Ты проверил первый запуск и убедился, что ошибку ввода можно исправить.'],
+    ['design', 'Оформление', 'Главный экран готов, есть скриншот для показа.'],
+    ['copy', 'Описание', 'Есть короткое объяснение пользы и инструкция для первого запуска.'],
+    ['publish', 'Публикация', publicationExamples[platform] ?? publicationExamples.other],
+    ['user', 'Первый пользователь', 'Кто-то сам попробовал основную функцию, хотя бы в закрытом тесте.'],
+  ]
+}
+
+export function normalizeReadiness(ready: Partial<Assessment['ready']> = {}): Assessment['ready'] {
+  return {
+    core: ready.core ?? false,
+    test: ready.test ?? false,
+    design: ready.design ?? false,
+    copy: ready.copy ?? false,
+    publish: ready.publish ?? false,
+    user: ready.user ?? false,
+  }
+}
 
 export const blockers: [Blocker, string][] = [
   ['order', 'Не знаю, с чего продолжить'],
