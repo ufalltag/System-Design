@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 :root {
+  color-scheme: light;
   --background: #fafafa;
   --foreground: #18181b;
   --card: #fff;
@@ -13,6 +14,11 @@
   --accent: #eeeefa;
   --accent-foreground: var(--foreground);
   --border: #e4e4e7;
+  --input: #71717a;
+  --primary-hover: #505bbd;
+  --primary-active: #434ea5;
+  --success: #166534;
+  --destructive: #b42318;
   --ring: var(--primary);
   --radius: 0.5rem;
 }
@@ -30,12 +36,58 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-success: var(--success);
+  --color-destructive: var(--destructive);
   --color-ring: var(--ring);
   --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 0.25rem);
+  --spacing: 0.25rem;
+  --container-form: 35rem;
+  --container-project: 57.5rem;
+  --text-title: 2rem;
+  --text-title--line-height: 2.5rem;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.75rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
 }
 
 @layer base {
   body {
-    @apply bg-background font-sans text-foreground;
+    @apply bg-background font-sans text-base text-foreground;
+  }
+
+  h1 {
+    @apply text-title font-semibold tracking-tight;
+  }
+
+  h2 {
+    @apply text-section font-semibold tracking-tight;
+  }
+
+  :where(h1, h2, p, label) {
+    overflow-wrap: anywhere;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  :where(input, textarea, select) {
+    border-color: var(--input);
+  }
+
+  :where(input, textarea, select)[aria-invalid="true"] {
+    border-color: var(--destructive);
+  }
+
+  :where(input, textarea, select)[aria-invalid="true"]:focus-visible {
+    outline-color: var(--destructive);
   }
 }

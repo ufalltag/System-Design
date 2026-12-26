@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useId, type ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +17,7 @@ export function Field({
     .filter(Boolean).join(' ')
 
   return (
-    <div className="grid min-w-0 gap-1.5 wrap-anywhere">
+    <div className="grid min-w-0 gap-2 wrap-anywhere">
       <label htmlFor={inputId} className="text-sm font-medium">{label}</label>
       <input
         {...props}
@@ -24,14 +25,19 @@ export function Field({
         aria-describedby={description || undefined}
         aria-invalid={error ? true : props['aria-invalid']}
         className={cn(
-          'min-h-11 w-full min-w-0 rounded-md border border-zinc-500 bg-card px-3 py-2',
-          'enabled:hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-red-700',
+          'min-h-11 w-full min-w-0 rounded-md border bg-card px-3 py-2',
+          'enabled:hover:not-aria-invalid:border-foreground placeholder:text-muted-foreground',
+          'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
           className,
         )}
       />
       {hint && <p id={`${inputId}-hint`} className="text-sm text-muted-foreground">{hint}</p>}
-      {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && (
+        <p id={`${inputId}-error`} role="alert" className="flex items-start gap-2 text-sm text-destructive">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   )
 }

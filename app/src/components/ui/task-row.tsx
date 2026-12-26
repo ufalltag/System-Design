@@ -25,12 +25,12 @@ export function TaskRow({ task, onOpen, disabled }: TaskRowProps) {
       className={cn(
         'flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left',
         'enabled:cursor-pointer enabled:hover:bg-muted enabled:active:bg-accent',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50',
+        'disabled:opacity-50',
       )}
     >
       <Icon
         aria-hidden="true"
-        className={cn('size-5 shrink-0', task.status === 'done' ? 'text-green-800' : 'text-muted-foreground')}
+        className={cn('size-5 shrink-0', task.status === 'done' ? 'text-success' : 'text-muted-foreground')}
       />
       <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
         <span className="font-medium">{task.title}</span>
