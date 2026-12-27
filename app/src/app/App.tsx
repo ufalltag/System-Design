@@ -8,7 +8,7 @@ import { Home } from '@/features/onboarding/Home'
 import { ProjectStart } from '@/features/onboarding/ProjectStart'
 import { createHomeStore, currentSession } from '@/store/home'
 
-type Screen = 'home' | 'draft' | 'plan'
+type Screen = 'home' | 'draft' | 'plan' | 'result'
 
 export function App() {
   const [store] = useState(createHomeStore)
@@ -16,6 +16,8 @@ export function App() {
   const { demo, storageError, saveDraft, submitAssessment, setPaused, confirmPurpose, setTaskStatus } = state
   const session = currentSession(state)
   const [screen, navigate] = useState<Screen>('home')
+
+  const editing = screen === 'draft' || screen === 'result'
 
   function open(target: 'plan' | 'draft' | 'demo') {
     if (target === 'demo') {
@@ -53,19 +55,19 @@ export function App() {
               <ArrowLeft aria-hidden="true" />
               {demo ? 'Выйти из демо' : 'На главную'}
             </Button>
-            {screen === 'draft' && session.active && (
+            {editing && session.active && (
               <Button variant="outline" onClick={() => navigate('plan')}>Открыть план</Button>
             )}
           </div>
-          {screen === 'draft' && (
-            <ProjectStart draft={draftForEditing(session)} onSave={saveDraft} onFinish={submission => {
+          {editing && (
+            <ProjectStart draft={draftForEditing(session, screen === 'result' ? 'result' : undefined)} onSave={saveDraft} onFinish={submission => {
               submitAssessment(submission)
               navigate('plan')
             }} />
           )}
           {screen === 'plan' && session.active && (
             <ProjectSummary isDemo={!!demo} active={session.active} editing={!!session.draft}
-              onEdit={() => navigate('draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
+              onEdit={mode => navigate(mode ?? 'draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
               onTaskStatus={setTaskStatus} />
           )}
         </main>

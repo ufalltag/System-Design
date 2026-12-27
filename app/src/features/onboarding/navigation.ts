@@ -16,9 +16,12 @@ function isComplete(draft: AssessmentDraft): draft is AssessmentDraft & Assessme
     : !!answers.targetDate && !launchResult
 }
 
-export function draftForEditing({ draft, active }: ProjectSession): AssessmentDraft | undefined {
+export function draftForEditing({ draft, active }: ProjectSession, mode?: 'result'): AssessmentDraft | undefined {
   if (draft || !active) return draft
   const { project, answers, launchResult } = active
+  if (mode === 'result') {
+    return { step: 4, project, answers: { ...answers, ready: { ...answers.ready, publish: true } }, launchResult }
+  }
   return { step: 1, project, answers, launchResult }
 }
 

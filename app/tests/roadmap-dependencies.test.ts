@@ -149,3 +149,17 @@ describe('Переходы между шагами плана', () => {
     expect(generateRoadmap(project, initial, restored)).toMatchObject({ percent: 0, nextId: 'C1' })
   })
 })
+
+it('для возврата предлагает только отложенный шаг с выполненными зависимостями', () => {
+  const plan = generateRoadmap(project, answers, [
+    { id: 'F2', status: 'deferred' }, { id: 'F1', status: 'pending' },
+    { id: 'C1', status: 'deferred' }, { id: 'U1', status: 'done' },
+  ])
+  expect(plan.nextId).toBe('F1')
+  expect(plan.resumable).toBeUndefined()
+  const blocked = generateRoadmap(project, answers, [
+    { id: 'C2', status: 'deferred' }, { id: 'C1', status: 'deferred' }, { id: 'U1', status: 'done' },
+  ])
+  expect(blocked.nextId).toBeUndefined()
+  expect(blocked.resumable?.id).toBe('C1')
+})

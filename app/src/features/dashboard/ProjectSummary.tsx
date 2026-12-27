@@ -15,7 +15,7 @@ interface SummaryProps {
   isDemo?: boolean
   active: ProjectState
   editing: boolean
-  onEdit: () => void
+  onEdit: (mode?: 'result') => void
   onPauseChange: (paused: boolean) => void
   onConfirmPurpose: () => void
   onTaskStatus: ProjectStore['setTaskStatus']
@@ -24,13 +24,14 @@ interface SummaryProps {
 export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
   const { project, answers, launchResult } = active
   const plan = generateRoadmap(project, answers, active.tasks)
-  const { tasks, error } = plan
+  const { tasks, error, resumable } = plan
   const recommendation = active.paused ? undefined : plan.recommendation
   const [opened, setOpened] = useState<{ id: string; fromToday: boolean }>()
   const selectedId = opened?.id
   const selected = tasks.find(task => task.id === selectedId)
   const template = taskTemplates.find(task => task.id === selectedId)
   const completed = tasks.filter(task => task.status === 'done')
+  const finished = tasks.length > 0 && completed.length === tasks.length
   const reviewing = recommendation?.task.stage === 'purpose'
   const pauseButton = (
     <Button variant="outline" onClick={() => onPauseChange(true)}>
@@ -38,14 +39,14 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
     </Button>
   )
   const editButton = (
-    <Button variant="outline" onClick={onEdit}>
+    <Button variant="outline" onClick={() => onEdit()}>
       <Pencil aria-hidden="true" />
       {editing ? 'Продолжить редактирование' : reviewing ? 'Изменить цель в анкете' : 'Редактировать анкету'}
     </Button>
   )
   const progress = useRef<HTMLDivElement>(null)
-  function completeTask(id: string) {
-    onTaskStatus(id, 'done')
+  function updateStep(id: string, status: 'pending' | 'done') {
+    onTaskStatus(id, status)
     progress.current?.focus()
   }
 
@@ -92,6 +93,27 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
       )}
       <div className="grid items-start gap-6 md:grid-cols-[2fr_3fr]">
         <div className="grid min-w-0 gap-5">
+          {!active.paused && finished && (
+            <section className="grid gap-3 rounded-lg border border-border bg-card p-4">
+              <h2>План выполнен</h2>
+              {launchResult ? <p>Результат запуска сохранён.</p> : (
+                <>
+                  <p>Запуск пока не подтверждён. Если проект уже доступен, укажи дату и число пользователей.</p>
+                  {editing && <p className="text-sm text-muted-foreground">Продолжи с сохранённого черновика. На шаге 2 отметь публикацию.</p>}
+                  <Button onClick={() => onEdit('result')}>Уточнить результат</Button>
+                </>
+              )}
+            </section>
+          )}
+          {!active.paused && resumable && (
+            <section className="grid gap-3 rounded-lg border border-border bg-card p-4">
+              <h2>{tasks.some(task => task.status === 'pending')
+                ? 'Следующие шаги зависят от отложенных'
+                : 'Все оставшиеся шаги отложены'}</h2>
+              <p>Можно продолжить с шага «{resumable.title}».</p>
+              <Button onClick={() => updateStep(resumable.id, 'pending')}>Вернуть в план</Button>
+            </section>
+          )}
           {recommendation && (
             <TodayTask key={recommendation.task.id} recommendation={recommendation}>
               {reviewing ? (
@@ -117,7 +139,7 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
                     </>
                   )}
                   <Button variant="outline" onClick={() => setOpened({ id: recommendation.task.id, fromToday: true })}>Инструкция и шаблон</Button>
-                  <Button onClick={() => completeTask(recommendation.task.id)}>Выполнено</Button>
+                  <Button onClick={() => updateStep(recommendation.task.id, 'done')}>Выполнено</Button>
                 </>
               )}
             </TodayTask>

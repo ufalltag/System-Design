@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createFinanceTrackerDemo } from '@/data/finance-tracker'
-import { advanceDraft, previousDraft } from '@/features/onboarding/navigation'
+import { advanceDraft, draftForEditing, previousDraft } from '@/features/onboarding/navigation'
 import { createHomeStore } from '@/store/home'
 import type { AssessmentDraft } from '@/store/types'
 
@@ -96,4 +96,20 @@ test('при ошибке даты публикации сохраняются �
   expect(result.status).toBe('complete')
   expect(result.draft.launchResult).toEqual(corrected.launchResult)
   expect(result.draft.answers.targetDate).toBeUndefined()
+})
+
+test('уточнение результата не меняет проект без подтверждения и не заменяет черновик', () => {
+  const active = { ...example, tasks: [], paused: false }
+  const before = structuredClone(active)
+  const result = draftForEditing({ active }, 'result')!
+  expect(result.step).toBe(4)
+  expect(result.answers.ready?.publish).toBe(true)
+  expect(advanceDraft(result, today).status).toBe('invalid')
+  expect(active).toEqual(before)
+  const draft = { ...example, step: 2 as const }
+  expect(draftForEditing({ active, draft }, 'result')).toEqual(draft)
+  const launchResult = { date: today, users: 0 }
+  expect(advanceDraft({ ...result, launchResult }, today)).toMatchObject({
+    status: 'complete', draft: { launchResult },
+  })
 })

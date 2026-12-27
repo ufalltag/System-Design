@@ -8,7 +8,7 @@ const priorities: Partial<Record<Blocker, { stages: Stage[]; reason: string }>> 
 }
 
 export type Recommendation = { task: TaskTemplate; reason: string }
-type PlanResult = Roadmap & { error?: string; recommendation?: Recommendation }
+type PlanResult = Roadmap & { error?: string; recommendation?: Recommendation; resumable?: TaskTemplate }
 
 function chooseNext(available: TaskTemplate[], answers: Assessment, published: boolean): Recommendation | undefined {
   if (!available.length) return
@@ -87,14 +87,15 @@ export const generateRoadmap = ((project, answers, previous): PlanResult => {
   })
 
   const done = new Set(tasks.filter(task => task.status === 'done').map(task => task.id))
-  const available = templates.filter(({ requires }, index) =>
-    tasks[index].status === 'pending' && requires.every(id => done.has(id)),
-  )
-  const next = chooseNext(available, answers, done.has(publication))
+  const eligible = (status: Task['status']) => (template: TaskTemplate, index: number) =>
+    tasks[index].status === status && template.requires.every(id => done.has(id))
+  const next = chooseNext(templates.filter(eligible('pending')), answers, done.has(publication))
+  const resumable = !next && templates.find(eligible('deferred'))
 
   return {
     tasks,
     percent: Math.round(done.size * 100 / tasks.length),
+    ...(resumable && { resumable }),
     ...(next && { nextId: next.task.id, recommendation: next }),
   }
 }) satisfies RoadmapGenerator

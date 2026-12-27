@@ -54,3 +54,48 @@ test('пересмотр цели добавляет отдельный этап
   expect(html.match(/<li\b/g)).toHaveLength(13)
   expect(html).toContain('Проект на паузе')
 })
+
+const finished = ['C1', 'C2', 'P-web', 'U1', 'U2', 'U3'].map(id => ({ id, status: 'done' as const }))
+
+test('выполнение плана без публикации предлагает уточнить результат', () => {
+  const html = render({ tasks: finished })
+  expect(html).toContain('12 из 12, 100%')
+  expect(html).toContain('Уточнить результат')
+  expect(html).not.toContain('Дата запуска')
+  expect(html).not.toContain('Задача на сегодня')
+})
+
+test('сохранённый запуск не требует повторного подтверждения', () => {
+  const html = render({
+    tasks: finished, launchResult: { date: '2026-12-26', users: 1 },
+    answers: { ...demo.answers, ready: { ...demo.answers.ready, publish: true, user: true }, targetDate: undefined },
+  })
+  expect(html).toContain('Результат запуска сохранён')
+  expect(html).not.toContain('Уточнить результат')
+})
+
+test('при блокировке предлагается вернуть шаг с готовыми зависимостями', () => {
+  const html = render({ tasks: [
+    { id: 'C2', status: 'deferred' }, { id: 'C1', status: 'deferred' }, { id: 'U1', status: 'done' },
+  ] })
+  expect(html).toContain('Вернуть в план')
+  expect(html).toContain('7 из 12, 58%')
+  expect(html).not.toContain('Уточнить результат')
+})
+
+test('если отложены все оставшиеся шаги, есть действие для продолжения', () => {
+  const html = render({ tasks: finished.map(({ id }) => ({ id, status: 'deferred' })) })
+  expect(html).toContain('Все оставшиеся шаги отложены')
+  expect(html).toContain('Вернуть в план')
+  expect(html).toContain('6 из 12, 50%')
+})
+
+test('пауза имеет приоритет над возвратом шагов и уточнением результата', () => {
+  for (const status of ['done', 'deferred'] as const) {
+    const html = render({ paused: true, tasks: finished.map(({ id }) => ({ id, status })) })
+    expect(html).toContain('Вернуться к проекту')
+    expect(html).not.toContain('Вернуть в план')
+    expect(html).not.toContain('Уточнить результат')
+    expect(html).not.toContain('aria-current="step"')
+  }
+})
