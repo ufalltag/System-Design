@@ -54,9 +54,12 @@ export function TaskDialog({ task, paused, isDemo, onClose, onTaskStatus }: Task
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-form rounded-lg bg-card text-foreground backdrop:bg-black/35">
       <div className="grid max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto]">
         <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-          <p className="flex items-center gap-2 text-sm font-medium text-primary-hover">
-            <Clock3 size={16} aria-hidden="true" />{task.minutes} мин{isDemo && ' · Демо'}
-          </p>
+          <div className="grid gap-1 text-sm font-medium text-primary-hover">
+            {isDemo && <p>Демо · данные не сохраняются</p>}
+            <p className="flex items-center gap-2">
+              <Clock3 size={16} aria-hidden="true" />{task.minutes} мин
+            </p>
+          </div>
           <Button variant="outline" className="w-11 p-0" aria-label="Закрыть" onClick={() => dialog.current?.close()}>
             <X aria-hidden="true" />
           </Button>

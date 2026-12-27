@@ -58,6 +58,10 @@
 }
 
 @layer base {
+  html:has([data-demo-bar]) {
+    scroll-padding-top: 5rem;
+  }
+
   body {
     @apply bg-background font-sans text-base text-foreground;
   }
