@@ -1,5 +1,5 @@
 import { taskTemplates } from '@/data/task-templates'
-import type { Assessment, Blocker, Roadmap, RoadmapGenerator, Stage, Task, TaskTemplate } from './types'
+import type { Assessment, Blocker, Project, Roadmap, RoadmapGenerator, Stage, Task, TaskTemplate } from './types'
 
 const priorities: Partial<Record<Blocker, { stages: Stage[]; reason: string }>> = {
   technical: { stages: ['core', 'test'], reason: 'Проверка основного сценария поможет найти место сбоя.' },
@@ -34,6 +34,22 @@ function chooseNext(available: TaskTemplate[], answers: Assessment, published: b
   }
 
   return { task: fitting[0], reason: 'Это первый доступный шаг, на который сегодня хватит времени.' }
+}
+
+type PlanSource = { project: Project; answers: Assessment }
+
+// В хранилище остаются только явные отметки. Остальные статусы задаёт анкета.
+export function retainTaskStatuses(previous: PlanSource & { tasks: Task[] }, current: PlanSource): Task[] {
+  return previous.tasks.filter(({ id }) => {
+    const template = taskTemplates.find(task => task.id === id)
+    if (!template) return false
+    const { stage, platforms } = template
+    if (platforms !== 'all' && !platforms.includes(current.project.platform)) return false
+    if (stage === 'purpose') {
+      return current.answers.blocker === 'purpose' && previous.project.goal === current.project.goal
+    }
+    return previous.answers.ready[stage] === current.answers.ready[stage]
+  })
 }
 
 export const generateRoadmap = ((project, answers, previous): PlanResult => {

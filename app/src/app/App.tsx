@@ -32,7 +32,7 @@ function Demo() {
 
 export function App() {
   const [store] = useState(createHomeStore)
-  const { personal, storageError, saveDraft, submitAssessment, setPaused, confirmPurpose } = useStore(store)
+  const { personal, storageError, saveDraft, submitAssessment, setPaused, confirmPurpose, setTaskStatus } = useStore(store)
   const [screen, navigate] = useState<Screen>('home')
 
   return (
@@ -64,7 +64,8 @@ export function App() {
           )}
           {screen === 'plan' && personal.active && (
             <ProjectSummary active={personal.active} editing={!!personal.draft}
-              onEdit={() => navigate('draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose} />
+              onEdit={() => navigate('draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
+              onTaskStatus={setTaskStatus} />
           )}
           {screen === 'demo' && <Demo />}
         </main>

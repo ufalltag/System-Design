@@ -1,8 +1,9 @@
+import { generateRoadmap, retainTaskStatuses } from '@/domain/roadmap'
 import { createStore } from 'zustand'
 import type { AssessmentDraft, PersistedState, ProjectStore } from './types'
 
 const key = 'shipit:v1'
-type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment' | 'setPaused'> & {
+type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment' | 'setPaused' | 'setTaskStatus'> & {
   confirmPurpose: () => void
 }
 
@@ -79,19 +80,23 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
         if (!active || active.paused === paused) return
         persist({ ...personal, active: { ...active, paused } })
       },
-      confirmPurpose() {
+      setTaskStatus(id, status) {
         const { personal } = get()
         const { active } = personal
-        if (!active || active.paused || active.answers.blocker !== 'purpose') return
-        const tasks = active.tasks.filter(task => task.id !== 'G')
-        persist({ ...personal, active: { ...active, tasks: [...tasks, { id: 'G', status: 'done' }] } })
+        if (!active || active.paused) return
+        const plan = generateRoadmap(active.project, active.answers, active.tasks)
+        const current = plan.tasks.find(task => task.id === id)
+        if (!current || current.status === status) return
+        const tasks = active.tasks.filter(task => task.id !== id)
+        tasks.push({ id, status })
+        persist({ ...personal, active: { ...active, tasks } })
+      },
+      confirmPurpose() {
+        get().setTaskStatus('G', 'done')
       },
       submitAssessment({ project, answers, launchResult }) {
         const previous = get().personal.active
-        const tasks = previous?.tasks.filter(({ id }) => {
-          if (id === 'G') return answers.blocker === 'purpose' && previous.project.goal === project.goal
-          return previous.project.platform === project.platform || id !== `P-${previous.project.platform}`
-        }) ?? []
+        const tasks = previous ? retainTaskStatuses(previous, { project, answers }) : []
         persist({
           version: 1,
           active: {

@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react'
 import { CheckCircle2, Circle, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { taskTemplates } from '@/data/task-templates'
 import { generateRoadmap } from '@/domain/roadmap'
-import type { ProjectState } from '@/store/types'
+import type { ProjectState, ProjectStore } from '@/store/types'
 import { blockers, platforms, readinessStages } from './assessment'
 
 interface SummaryProps {
@@ -12,11 +13,13 @@ interface SummaryProps {
   onEdit: () => void
   onPauseChange: (paused: boolean) => void
   onConfirmPurpose: () => void
+  onTaskStatus: ProjectStore['setTaskStatus']
 }
 
-export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfirmPurpose }: SummaryProps) {
+export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
   const { project, answers, launchResult } = active
   const { tasks, recommendation, error } = generateRoadmap(project, answers, active.tasks)
+  const completed = tasks.filter(task => task.status === 'done')
   const reviewing = !active.paused && recommendation?.task.stage === 'purpose'
   const pauseButton = (
     <Button variant="outline" onClick={() => onPauseChange(true)}>
@@ -29,6 +32,12 @@ export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfi
       {editing ? 'Продолжить редактирование' : reviewing ? 'Изменить цель в анкете' : 'Редактировать анкету'}
     </Button>
   )
+  const progress = useRef<HTMLDivElement>(null)
+  function changeStatus(id: string, status: 'pending' | 'done') {
+    onTaskStatus(id, status)
+    progress.current?.focus()
+  }
+
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [active.paused, reviewing])
   const platform = platforms.find(([key]) => key === project.platform)?.[1]
@@ -52,7 +61,9 @@ export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfi
         </div>
       )}
       {error ? <p role="alert" className="text-destructive">{error}</p> : (
-        <Progress completed={tasks.filter(task => task.status === 'done').length} total={tasks.length} />
+        <div ref={progress} tabIndex={-1} aria-live="polite" className="rounded-md scroll-mt-4">
+          <Progress completed={completed.length} total={tasks.length} />
+        </div>
       )}
       {reviewing && (
         <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
@@ -81,7 +92,25 @@ export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfi
             <p className="mb-1 text-sm font-medium text-primary-hover">Первое действие</p>
             <p>{recommendation.task.steps[0]}</p>
           </div>
+          <Button onClick={() => changeStatus(recommendation.task.id, 'done')}>Выполнено</Button>
         </article>
+      )}
+      {!active.paused && completed.length > 0 && (
+        <details className="rounded-lg border border-border bg-card px-4">
+          <summary className="cursor-pointer py-3 font-medium">Выполненные шаги ({completed.length})</summary>
+          <ul>
+            {completed.map(({ id }) => {
+              const title = taskTemplates.find(task => task.id === id)?.title
+              return (
+                <li key={id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-sm">
+                  <span>{title}</span>
+                  <Button variant="outline" aria-label={`Отменить выполнение — ${title}`}
+                    onClick={() => changeStatus(id, 'pending')}>Отменить</Button>
+                </li>
+              )
+            })}
+          </ul>
+        </details>
       )}
       <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 wrap-anywhere">
         <div>

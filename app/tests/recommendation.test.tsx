@@ -35,7 +35,7 @@ test('если оба шага длиннее вечера, выбирается
 function summary(changes: Partial<ProjectState>) {
   const active = { project, answers, tasks: [], paused: false, ...changes }
   return renderToStaticMarkup(<ProjectSummary active={active} editing={false} onEdit={vi.fn()}
-    onPauseChange={vi.fn()} onConfirmPurpose={vi.fn()} />)
+    onPauseChange={vi.fn()} onConfirmPurpose={vi.fn()} onTaskStatus={vi.fn()} />)
 }
 
 test('на публикацию нужно 30 минут даже при бюджете 10 минут', () => {
