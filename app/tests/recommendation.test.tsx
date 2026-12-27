@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { createFinanceTrackerDemo } from '@/data/finance-tracker'
 import { generateRoadmap } from '@/domain/roadmap'
 import type { Assessment, Blocker, Task } from '@/domain/types'
-import { ProjectSummary } from '@/features/onboarding/ProjectSummary'
+import { ProjectSummary } from '@/features/dashboard/ProjectSummary'
 import type { ProjectState } from '@/store/types'
 
 const { project, answers } = createFinanceTrackerDemo(new Date(2026, 11, 27))

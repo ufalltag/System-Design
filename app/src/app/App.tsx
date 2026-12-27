@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from 'zustand'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ProjectSummary } from '@/features/onboarding/ProjectSummary'
+import { ProjectSummary } from '@/features/dashboard/ProjectSummary'
 import { draftForEditing } from '@/features/onboarding/navigation'
 import { Home } from '@/features/onboarding/Home'
 import { ProjectStart } from '@/features/onboarding/ProjectStart'
@@ -42,7 +42,7 @@ export function App() {
       {screen === 'home' ? (
         <Home session={session} navigate={open} />
       ) : (
-        <main className="mx-auto grid max-w-form gap-6 px-4 py-8">
+        <main className={`mx-auto grid w-full gap-6 px-4 py-8 ${screen === 'plan' ? 'max-w-project' : 'max-w-form'}`}>
           {demo && (
             <p className="sticky top-0 z-10 rounded-md bg-accent px-3 py-2 text-center text-sm font-medium text-primary-hover">
               Демо · изменения не сохраняются
