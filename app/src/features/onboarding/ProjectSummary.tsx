@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { CheckCircle2, Circle, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Progress } from '@/components/ui/progress'
 import { taskTemplates } from '@/data/task-templates'
 import { generateRoadmap } from '@/domain/roadmap'
@@ -8,6 +9,7 @@ import type { ProjectState, ProjectStore } from '@/store/types'
 import { blockers, platforms, readinessStages } from './assessment'
 
 interface SummaryProps {
+  isDemo?: boolean
   active: ProjectState
   editing: boolean
   onEdit: () => void
@@ -16,7 +18,7 @@ interface SummaryProps {
   onTaskStatus: ProjectStore['setTaskStatus']
 }
 
-export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
+export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
   const { project, answers, launchResult } = active
   const { tasks, recommendation, error } = generateRoadmap(project, answers, active.tasks)
   const completed = tasks.filter(task => task.status === 'done')
@@ -92,6 +94,12 @@ export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfi
             <p className="mb-1 text-sm font-medium text-primary-hover">Первое действие</p>
             <p>{recommendation.task.steps[0]}</p>
           </div>
+          {isDemo && recommendation.task.id === 'C1' && (
+            <>
+              <Field label="Что умеет твой проект?" defaultValue={project.description} />
+              <Field label="Что попросишь попробовать?" defaultValue="Добавь покупку и расскажи, легко ли найти итог за неделю." />
+            </>
+          )}
           <Button onClick={() => changeStatus(recommendation.task.id, 'done')}>Выполнено</Button>
         </article>
       )}

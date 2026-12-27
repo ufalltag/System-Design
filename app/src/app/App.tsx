@@ -2,72 +2,72 @@ import { useState } from 'react'
 import { useStore } from 'zustand'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Field } from '@/components/ui/field'
 import { ProjectSummary } from '@/features/onboarding/ProjectSummary'
-import { createFinanceTrackerDemo } from '@/data/finance-tracker'
 import { draftForEditing } from '@/features/onboarding/navigation'
 import { Home } from '@/features/onboarding/Home'
 import { ProjectStart } from '@/features/onboarding/ProjectStart'
-import { createHomeStore } from '@/store/home'
+import { createHomeStore, currentSession } from '@/store/home'
 
-type Screen = 'home' | 'draft' | 'plan' | 'demo'
-
-function Demo() {
-  const [{ project, answers }] = useState(createFinanceTrackerDemo)
-  return (
-    <section className="grid gap-4">
-      <p className="text-sm font-medium text-primary-hover">Демо · данные не сохраняются</p>
-      <h1>{project.name}</h1>
-      <p className="text-muted-foreground">{project.goal}</p>
-      <div className="grid gap-4 rounded-lg border border-border bg-card p-6">
-        <p className="text-sm text-muted-foreground">Задача на сегодня · {answers.minutes} мин</p>
-        <h2>Описать продукт в двух предложениях</h2>
-        <p>Приложение уже работает. Подготовь сообщение для первого пользователя.</p>
-        <Field label="Что умеет твой проект?" defaultValue="Finance Tracker помогает увидеть расходы за неделю." />
-        <Field label="Что попросишь попробовать?" defaultValue="Добавь покупку и расскажи, легко ли найти итог за неделю." />
-      </div>
-    </section>
-  )
-}
+type Screen = 'home' | 'draft' | 'plan'
 
 export function App() {
   const [store] = useState(createHomeStore)
-  const { personal, storageError, saveDraft, submitAssessment, setPaused, confirmPurpose, setTaskStatus } = useStore(store)
+  const state = useStore(store)
+  const { demo, storageError, saveDraft, submitAssessment, setPaused, confirmPurpose, setTaskStatus } = state
+  const session = currentSession(state)
   const [screen, navigate] = useState<Screen>('home')
+
+  function open(target: 'plan' | 'draft' | 'demo') {
+    if (target === 'demo') {
+      state.enterDemo()
+      navigate('plan')
+    } else {
+      navigate(target)
+    }
+  }
+
+  function goHome() {
+    if (demo) state.exitDemo()
+    navigate('home')
+  }
 
   return (
     <>
-      {storageError && screen !== 'demo' && (
+      {storageError && !demo && (
         <p role="alert" className="mx-auto max-w-form p-4 text-sm text-destructive">
           {storageError === 'read' ? 'Не удалось прочитать данные проекта.' : 'Браузер заблокировал сохранение.'}
           {' '}Изменения доступны только до перезагрузки страницы.
         </p>
       )}
       {screen === 'home' ? (
-        <Home session={personal} navigate={navigate} />
+        <Home session={session} navigate={open} />
       ) : (
         <main className="mx-auto grid max-w-form gap-6 px-4 py-8">
+          {demo && (
+            <p className="sticky top-0 z-10 rounded-md bg-accent px-3 py-2 text-center text-sm font-medium text-primary-hover">
+              Демо · изменения не сохраняются
+            </p>
+          )}
           <div className="flex flex-wrap justify-between gap-2">
-            <Button variant="outline" onClick={() => navigate('home')}>
+            <Button variant="outline" onClick={goHome}>
               <ArrowLeft aria-hidden="true" />
-              {screen === 'demo' ? 'Выйти из демо' : 'На главную'}
+              {demo ? 'Выйти из демо' : 'На главную'}
             </Button>
-            {screen === 'draft' && personal.active && (
+            {screen === 'draft' && session.active && (
               <Button variant="outline" onClick={() => navigate('plan')}>Открыть план</Button>
             )}
           </div>
           {screen === 'draft' && (
-            <ProjectStart draft={draftForEditing(personal)} onSave={saveDraft} onFinish={submission => {
+            <ProjectStart draft={draftForEditing(session)} onSave={saveDraft} onFinish={submission => {
               submitAssessment(submission)
               navigate('plan')
             }} />
           )}
-          {screen === 'plan' && personal.active && (
-            <ProjectSummary active={personal.active} editing={!!personal.draft}
+          {screen === 'plan' && session.active && (
+            <ProjectSummary isDemo={!!demo} active={session.active} editing={!!session.draft}
               onEdit={() => navigate('draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
               onTaskStatus={setTaskStatus} />
           )}
-          {screen === 'demo' && <Demo />}
         </main>
       )}
     </>

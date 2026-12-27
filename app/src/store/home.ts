@@ -1,9 +1,13 @@
+import { createFinanceTrackerDemo } from '@/data/finance-tracker'
 import { generateRoadmap, retainTaskStatuses } from '@/domain/roadmap'
 import { createStore } from 'zustand'
-import type { AssessmentDraft, PersistedState, ProjectStore } from './types'
+import type { AssessmentDraft, PersistedState, ProjectSession, ProjectStore } from './types'
 
 const key = 'shipit:v1'
-type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment' | 'setPaused' | 'setTaskStatus'> & {
+type HomeStore = Pick<ProjectStore,
+  'personal' | 'demo' | 'storageError' | 'saveDraft' | 'submitAssessment' |
+  'setPaused' | 'setTaskStatus' | 'enterDemo' | 'exitDemo'
+> & {
   confirmPurpose: () => void
 }
 
@@ -40,6 +44,10 @@ function checkHomeData(state: unknown): asserts state is PersistedState {
   )) throw new Error('Некорректный проект')
 }
 
+export function currentSession({ demo, personal }: HomeStore): ProjectSession {
+  return demo ?? personal
+}
+
 export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'setItem'> = () => window.localStorage) {
   let personal: PersistedState = { version: 1 }
   let storageError: HomeStore['storageError'] = null
@@ -55,7 +63,13 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
   }
 
   return createStore<HomeStore>((set, get) => {
-    function persist(updated: PersistedState) {
+    function saveSession(session: ProjectSession) {
+      if (get().demo) {
+        set({ demo: session })
+        return
+      }
+
+      const updated: PersistedState = { ...session, version: 1 }
       let error = get().storageError
       if (error !== 'read') {
         try {
@@ -71,34 +85,40 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
     return {
       personal,
       storageError,
+      demo: null,
+      enterDemo() {
+        set({ demo: { active: { ...createFinanceTrackerDemo(), paused: false, tasks: [] } } })
+      },
+      exitDemo() {
+        set({ demo: null })
+      },
       saveDraft(draft: AssessmentDraft) {
-        persist({ ...get().personal, draft })
+        saveSession({ ...currentSession(get()), draft })
       },
       setPaused(paused) {
-        const { personal } = get()
-        const { active } = personal
+        const session = currentSession(get())
+        const { active } = session
         if (!active || active.paused === paused) return
-        persist({ ...personal, active: { ...active, paused } })
+        saveSession({ ...session, active: { ...active, paused } })
       },
       setTaskStatus(id, status) {
-        const { personal } = get()
-        const { active } = personal
+        const session = currentSession(get())
+        const { active } = session
         if (!active || active.paused) return
         const plan = generateRoadmap(active.project, active.answers, active.tasks)
         const current = plan.tasks.find(task => task.id === id)
         if (!current || current.status === status) return
         const tasks = active.tasks.filter(task => task.id !== id)
         tasks.push({ id, status })
-        persist({ ...personal, active: { ...active, tasks } })
+        saveSession({ ...session, active: { ...active, tasks } })
       },
       confirmPurpose() {
         get().setTaskStatus('G', 'done')
       },
       submitAssessment({ project, answers, launchResult }) {
-        const previous = get().personal.active
+        const previous = currentSession(get()).active
         const tasks = previous ? retainTaskStatuses(previous, { project, answers }) : []
-        persist({
-          version: 1,
+        saveSession({
           active: {
             project,
             answers,
