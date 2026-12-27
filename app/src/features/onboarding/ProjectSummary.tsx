@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { CheckCircle2, Circle, Pencil } from 'lucide-react'
+import { CheckCircle2, Circle, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { generateRoadmap } from '@/domain/roadmap'
@@ -10,13 +10,27 @@ interface SummaryProps {
   active: ProjectState
   editing: boolean
   onEdit: () => void
+  onPauseChange: (paused: boolean) => void
+  onConfirmPurpose: () => void
 }
 
-export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
+export function ProjectSummary({ active, editing, onEdit, onPauseChange, onConfirmPurpose }: SummaryProps) {
   const { project, answers, launchResult } = active
   const { tasks, recommendation, error } = generateRoadmap(project, answers, active.tasks)
+  const reviewing = !active.paused && recommendation?.task.stage === 'purpose'
+  const pauseButton = (
+    <Button variant="outline" onClick={() => onPauseChange(true)}>
+      <Pause aria-hidden="true" />Поставить на паузу
+    </Button>
+  )
+  const editButton = (
+    <Button variant="outline" onClick={onEdit}>
+      <Pencil aria-hidden="true" />
+      {editing ? 'Продолжить редактирование' : reviewing ? 'Изменить цель в анкете' : 'Редактировать анкету'}
+    </Button>
+  )
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { heading.current?.focus() }, [])
+  useEffect(() => { heading.current?.focus() }, [active.paused, reviewing])
   const platform = platforms.find(([key]) => key === project.platform)?.[1]
   const blocker = blockers.find(([key]) => key === answers.blocker)?.[1]
   const date = launchResult?.date ?? answers.targetDate
@@ -28,11 +42,33 @@ export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
         <h1 ref={heading} tabIndex={-1} className="outline-none">{project.name}</h1>
         {project.description && <p className="mt-2 text-muted-foreground">{project.description}</p>}
       </div>
-      {active.paused && <p>Проект на паузе</p>}
+      {active.paused && (
+        <div className="grid gap-3 rounded-lg bg-accent p-4">
+          <h2>Проект на паузе</h2>
+          <p>Прогресс и дата запуска остаются прежними. Продолжи, когда будешь готов.</p>
+          <Button onClick={() => onPauseChange(false)}>
+            <Play aria-hidden="true" />Вернуться к проекту
+          </Button>
+        </div>
+      )}
       {error ? <p role="alert" className="text-destructive">{error}</p> : (
         <Progress completed={tasks.filter(task => task.status === 'done').length} total={tasks.length} />
       )}
-      {!active.paused && recommendation && (
+      {reviewing && (
+        <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
+          <p className="text-sm font-medium text-primary-hover">Пересмотр цели · {recommendation.task.minutes} мин</p>
+          <h2>Эта цель всё ещё важна?</h2>
+          <blockquote className="border-l-2 border-primary pl-3 wrap-anywhere">{project.goal}</blockquote>
+          <p className="text-sm text-muted-foreground">
+            Вспомни, кому хочешь показать проект и что хочешь узнать. Если сейчас это неактуально,
+            можно взять паузу и вернуться позже.
+          </p>
+          <Button onClick={onConfirmPurpose}>Цель актуальна, продолжить</Button>
+          {editButton}
+          {pauseButton}
+        </article>
+      )}
+      {!active.paused && !reviewing && recommendation && (
         <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-primary-hover">
             <span>Задача на сегодня</span>
@@ -85,10 +121,12 @@ export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
           ))}
         </ul>
       </div>
-      <Button onClick={onEdit}>
-        <Pencil aria-hidden="true" />
-        {editing ? 'Продолжить редактирование' : 'Редактировать анкету'}
-      </Button>
+      {!reviewing && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {editButton}
+          {!active.paused && pauseButton}
+        </div>
+      )}
     </section>
   )
 }

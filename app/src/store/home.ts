@@ -2,7 +2,9 @@ import { createStore } from 'zustand'
 import type { AssessmentDraft, PersistedState, ProjectStore } from './types'
 
 const key = 'shipit:v1'
-type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment'>
+type HomeStore = Pick<ProjectStore, 'personal' | 'storageError' | 'saveDraft' | 'submitAssessment' | 'setPaused'> & {
+  confirmPurpose: () => void
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -71,9 +73,25 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
       saveDraft(draft: AssessmentDraft) {
         persist({ ...get().personal, draft })
       },
+      setPaused(paused) {
+        const { personal } = get()
+        const { active } = personal
+        if (!active || active.paused === paused) return
+        persist({ ...personal, active: { ...active, paused } })
+      },
+      confirmPurpose() {
+        const { personal } = get()
+        const { active } = personal
+        if (!active || active.paused || active.answers.blocker !== 'purpose') return
+        const tasks = active.tasks.filter(task => task.id !== 'G')
+        persist({ ...personal, active: { ...active, tasks: [...tasks, { id: 'G', status: 'done' }] } })
+      },
       submitAssessment({ project, answers, launchResult }) {
         const previous = get().personal.active
-        const tasks = previous?.tasks ?? []
+        const tasks = previous?.tasks.filter(({ id }) => {
+          if (id === 'G') return answers.blocker === 'purpose' && previous.project.goal === project.goal
+          return previous.project.platform === project.platform || id !== `P-${previous.project.platform}`
+        }) ?? []
         persist({
           version: 1,
           active: {
@@ -82,9 +100,7 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
             ...(launchResult && { launchResult }),
             paused: previous?.paused ?? false,
             ...(previous?.commitment && { commitment: previous.commitment }),
-            tasks: previous && previous.project.platform !== project.platform
-              ? tasks.filter(task => task.id !== `P-${previous.project.platform}`)
-              : tasks,
+            tasks,
           },
         })
       },
