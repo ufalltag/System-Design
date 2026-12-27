@@ -1,5 +1,3 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { TaskRow } from '@/components/ui/task-row'
 import { taskTemplates } from '@/data/task-templates'
 import type { Platform, Task } from '@/domain/types'
@@ -9,24 +7,15 @@ interface StageListProps {
   currentId?: string
   platform: Platform
   tasks: Task[]
-  paused: boolean
-  onUndo: (id: string) => void
+  onOpen: (id: string) => void
 }
 
-export function StageList({ currentId, platform, tasks, paused, onUndo }: StageListProps) {
-  const titleId = useId()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [selectedId, select] = useState<string>()
+export function StageList({ currentId, platform, tasks, onOpen }: StageListProps) {
   const rows = tasks.map(task => ({
     ...taskTemplates.find(template => template.id === task.id)!,
     ...task,
   }))
-  const selected = rows.find(row => row.id === selectedId)
   const stages = [['purpose', 'Цель проекта'], ...readinessStages(platform)]
-
-  useEffect(() => {
-    if (selectedId) dialog.current?.showModal()
-  }, [selectedId])
 
   return (
     <section className="min-w-0" aria-label="План запуска">
@@ -47,7 +36,7 @@ export function StageList({ currentId, platform, tasks, paused, onUndo }: StageL
                   <li key={task.id} aria-current={task.id === currentId ? 'step' : undefined}
                     className={task.id === currentId ? 'rounded-md bg-accent text-primary-hover' : undefined}>
                     {task.id === currentId && <span className="block px-3 pt-2 text-sm font-medium">Сегодня</span>}
-                    <TaskRow task={task} onOpen={select} />
+                    <TaskRow task={task} onOpen={onOpen} />
                   </li>
                 ))}
               </ul>
@@ -55,28 +44,6 @@ export function StageList({ currentId, platform, tasks, paused, onUndo }: StageL
           )
         })}
       </div>
-      <dialog ref={dialog} onClose={() => select(undefined)} aria-labelledby={titleId}
-        className="m-auto w-[calc(100%-2rem)] max-w-form rounded-lg bg-card p-5 text-foreground backdrop:bg-black/35">
-        {selected && (
-          <div className="grid gap-4">
-            <h2 id={titleId}>{selected.title}</h2>
-            <p className="text-sm text-muted-foreground">{selected.minutes} мин</p>
-            <p>{selected.outcome}</p>
-            <ol className="grid list-decimal gap-2 pl-5">
-              {selected.steps.map(step => <li key={step}>{step}</li>)}
-            </ol>
-            <div className="grid gap-2 sm:flex sm:justify-end">
-              <Button variant="outline" onClick={() => dialog.current?.close()}>Закрыть</Button>
-              {!paused && selected.status === 'done' && (
-                <Button onClick={() => {
-                  dialog.current?.close()
-                  onUndo(selected.id)
-                }}>Отменить выполнение</Button>
-              )}
-            </div>
-          </div>
-        )}
-      </dialog>
     </section>
   )
 }

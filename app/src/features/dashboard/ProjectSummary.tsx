@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Progress } from '@/components/ui/progress'
 import { TodayTask } from './TodayTask'
+import { TaskDialog } from './TaskDialog'
+import { taskTemplates } from '@/data/task-templates'
 import { StageList } from './StageList'
 import { generateRoadmap } from '@/domain/roadmap'
 import type { ProjectState, ProjectStore } from '@/store/types'
@@ -24,6 +26,10 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
   const plan = generateRoadmap(project, answers, active.tasks)
   const { tasks, error } = plan
   const recommendation = active.paused ? undefined : plan.recommendation
+  const [opened, setOpened] = useState<{ id: string; fromToday: boolean }>()
+  const selectedId = opened?.id
+  const selected = tasks.find(task => task.id === selectedId)
+  const template = taskTemplates.find(task => task.id === selectedId)
   const completed = tasks.filter(task => task.status === 'done')
   const reviewing = recommendation?.task.stage === 'purpose'
   const pauseButton = (
@@ -110,6 +116,7 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
                       <Field label="Что попросишь попробовать?" defaultValue="Добавь покупку и расскажи, легко ли найти итог за неделю." />
                     </>
                   )}
+                  <Button variant="outline" onClick={() => setOpened({ id: recommendation.task.id, fromToday: true })}>Инструкция и шаблон</Button>
                   <Button onClick={() => completeTask(recommendation.task.id)}>Выполнено</Button>
                 </>
               )}
@@ -132,9 +139,16 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
             </div>
           )}
         </div>
-        {!error && <StageList currentId={recommendation?.task.id} platform={project.platform} tasks={tasks} paused={active.paused}
-          onUndo={id => onTaskStatus(id, 'pending')} />}
+        {!error && <StageList currentId={recommendation?.task.id} platform={project.platform} tasks={tasks}
+          onOpen={id => setOpened({ id, fromToday: false })} />}
       </div>
+      {selected && template && (
+        <TaskDialog task={{ ...template, ...selected }} paused={active.paused} isDemo={isDemo}
+          onClose={() => setOpened(undefined)} onTaskStatus={(id, status) => {
+            onTaskStatus(id, status)
+            if (opened?.fromToday) progress.current?.focus()
+          }} />
+      )}
     </section>
   )
 }
