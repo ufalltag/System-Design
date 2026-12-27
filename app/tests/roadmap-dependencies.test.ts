@@ -75,3 +75,77 @@ describe('Зависимости в изменённом каталоге', () =
     })
   })
 })
+
+describe('Переходы между шагами плана', () => {
+  function withStatus(tasks: Task[], id: string, status: Task['status']) {
+    return tasks.map(task => task.id === id ? { id, status } : task)
+  }
+
+  const initial = {
+    ...answers,
+    blocker: 'order',
+    minutes: 60,
+    ready: { ...answers.ready, core: false, test: false, design: false },
+  } as const
+
+  it.each(platforms)('%s — все 12 шагов можно отложить, вернуть, выполнить и отменить', platform => {
+    const target = { ...project, platform }
+    const route = ['F1', 'F2', 'T1', 'T2', 'D1', 'D2', 'C1', 'C2', `P-${platform}`, 'U1', 'U2', 'U3']
+    let plan = generateRoadmap(target, initial, [])
+    expect(plan.tasks.map(task => task.id)).toEqual(route)
+    expect(plan.percent).toBe(0)
+
+    for (const [index, id] of route.entries()) {
+      const change = (tasks: Task[], status: Task['status']) =>
+        generateRoadmap(target, initial, withStatus(tasks, id, status))
+
+      expect(plan.nextId).toBe(id)
+      expect(plan.recommendation?.task.id).toBe(id)
+      const deferred = change(plan.tasks, 'deferred')
+      expect(deferred.tasks).toContainEqual({ id, status: 'deferred' })
+      expect(deferred.percent).toBe(plan.percent)
+      expect(deferred.nextId).not.toBe(id)
+      expect(change(deferred.tasks, 'pending')).toEqual(plan)
+
+      const completed = change(plan.tasks, 'done')
+      expect(completed.percent).toBe(Math.round((index + 1) * 100 / 12))
+      expect(change(completed.tasks, 'pending')).toEqual(plan)
+      plan = completed
+    }
+
+    expect(plan.percent).toBe(100)
+    expect(plan.nextId).toBeUndefined()
+    expect(plan.recommendation).toBeUndefined()
+  })
+
+  it.each([
+    ['F1', 'F2'], ['F2', 'T1'], ['T1', 'T2'], ['F2', 'D1'],
+    ['D1', 'D2'], ['C1', 'C2'], ['F2', 'C2'], ['U2', 'U3'],
+  ])('пока %s отложен, зависимый шаг %s недоступен', (required, dependent) => {
+    const { tasks } = generateRoadmap(project, initial, [])
+    // Остальные условия выполнены, поэтому проверяем каждую зависимость отдельно.
+    const previous = tasks.map(({ id }): Task => ({
+      id, status: id === dependent ? 'pending' : id === required ? 'deferred' : 'done',
+    }))
+    const blocked = generateRoadmap(project, initial, previous)
+    expect(blocked.error).toBeUndefined()
+    expect(blocked.percent).toBe(83)
+    expect(blocked.nextId).toBeUndefined()
+    expect(blocked.recommendation).toBeUndefined()
+
+    const restored = withStatus(previous, required, 'done')
+    expect(generateRoadmap(project, initial, restored).nextId).toBe(dependent)
+  })
+
+  it('когда все задачи отложены, возврат одного доступного шага восстанавливает рекомендацию', () => {
+    const { tasks } = generateRoadmap(project, initial, [])
+    const deferred = tasks.map(({ id }): Task => ({ id, status: 'deferred' }))
+    const plan = generateRoadmap(project, initial, deferred)
+    expect(plan.tasks).toEqual(deferred)
+    expect(plan.percent).toBe(0)
+    expect(plan.nextId).toBeUndefined()
+    expect(plan.recommendation).toBeUndefined()
+    const restored = withStatus(deferred, 'C1', 'pending')
+    expect(generateRoadmap(project, initial, restored)).toMatchObject({ percent: 0, nextId: 'C1' })
+  })
+})
