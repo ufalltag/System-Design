@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { localDate } from '../onboarding/assessment'
+import { CommitmentPanel } from '../accountability/CommitmentPanel'
+import { ResultDialog } from '../completion/ResultDialog'
 import { CalendarDays, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -12,16 +15,18 @@ import type { ProjectState, ProjectStore } from '@/store/types'
 import { blockers, platforms } from '@/features/onboarding/assessment'
 
 interface SummaryProps {
+  actions?: Pick<ProjectStore, 'saveLaunchResult' | 'saveCommitment'>
   isDemo?: boolean
   active: ProjectState
   editing: boolean
-  onEdit: (mode?: 'result') => void
+  onEdit: (mode?: 'deadline') => void
   onPauseChange: (paused: boolean) => void
   onConfirmPurpose: () => void
   onTaskStatus: ProjectStore['setTaskStatus']
 }
 
-export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
+export function ProjectSummary({ actions, isDemo, active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
+  const [resultOpen, setResultOpen] = useState(false)
   const { project, answers, launchResult } = active
   const plan = generateRoadmap(project, answers, active.tasks)
   const { tasks, error, resumable } = plan
@@ -77,6 +82,13 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
           {launchResult && <dd className="mt-1 text-sm">Пользователей — {launchResult.users}</dd>}
         </div>
       </dl>
+      {!launchResult && date && date < localDate() && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-accent p-4">
+          <p>Дата прошла. Выбрать новую?</p>
+          <Button variant="outline" onClick={() => onEdit('deadline')}>Изменить срок в анкете</Button>
+        </div>
+      )}
+      {actions && resultOpen && <ResultDialog active={active} save={actions.saveLaunchResult} close={() => setResultOpen(false)} />}
       {active.paused && (
         <div className="grid gap-3 rounded-lg bg-accent p-4">
           <h2>Проект на паузе</h2>
@@ -99,8 +111,7 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
               {launchResult ? <p>Результат запуска сохранён.</p> : (
                 <>
                   <p>Запуск пока не подтверждён. Если проект уже доступен, укажи дату и число пользователей.</p>
-                  {editing && <p className="text-sm text-muted-foreground">Продолжи с сохранённого черновика. На шаге 2 отметь публикацию.</p>}
-                  <Button onClick={() => onEdit('result')}>Уточнить результат</Button>
+                  <Button onClick={() => setResultOpen(true)}>Уточнить результат</Button>
                 </>
               )}
             </section>
@@ -144,6 +155,12 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
               )}
             </TodayTask>
           )}
+          {(!finished || launchResult || active.paused) && (
+            <Button variant="outline" onClick={() => setResultOpen(true)}>
+              {launchResult ? 'Обновить результат' : 'Записать результат запуска'}
+            </Button>
+          )}
+          {actions && <CommitmentPanel active={active} save={actions.saveCommitment} />}
           <dl className="grid gap-3 text-sm wrap-anywhere">
             <div>
               <dt className="text-muted-foreground">Главное препятствие</dt>

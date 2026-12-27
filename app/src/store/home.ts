@@ -1,54 +1,20 @@
+import { checkHomeData } from '@/lib/storage'
 import { createFinanceTrackerDemo } from '@/data/finance-tracker'
 import { generateRoadmap, retainTaskStatuses } from '@/domain/roadmap'
 import { createStore } from 'zustand'
 import type { AssessmentDraft, PersistedState, ProjectSession, ProjectStore } from './types'
 
 const key = 'shipit:v1'
-type HomeStore = Pick<ProjectStore,
-  'personal' | 'demo' | 'storageError' | 'saveDraft' | 'submitAssessment' |
-  'setPaused' | 'setTaskStatus' | 'enterDemo' | 'exitDemo'
-> & {
+type HomeStore = ProjectStore & {
+  importProject: (data: PersistedState) => boolean
   confirmPurpose: () => void
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isDraft(value: unknown): boolean {
-  if (!isRecord(value) || !isRecord(value.project) || !isRecord(value.answers)) return false
-  const { step, project, answers, launchResult } = value
-  const optionalText = (v: unknown) => v === undefined || typeof v === 'string'
-  return typeof step === 'number' && [1, 2, 3, 4].includes(step)
-    && [project.name, project.goal, project.description, project.platform,
-      answers.blocker, answers.detail, answers.targetDate].every(optionalText)
-    && (answers.minutes === undefined || typeof answers.minutes === 'number')
-    && (answers.ready === undefined || (isRecord(answers.ready)
-      && Object.values(answers.ready).every(v => typeof v === 'boolean')))
-    && (launchResult === undefined || (isRecord(launchResult)
-      && [launchResult.date, launchResult.url, launchResult.reflection].every(optionalText)
-      && (launchResult.users === undefined || typeof launchResult.users === 'number')))
-}
-
-function checkHomeData(state: unknown): asserts state is PersistedState {
-  if (!isRecord(state) || state.version !== 1) throw new Error('Неизвестный формат')
-  const { draft, active } = state
-  if (draft !== undefined && !isDraft(draft)) throw new Error('Некорректный черновик')
-  if (active !== undefined && (
-    !isRecord(active) || !isRecord(active.project) || !isRecord(active.answers)
-    || !isDraft({ ...active, step: 1 }) || typeof active.paused !== 'boolean'
-    || !isRecord(active.answers.ready) || typeof active.answers.minutes !== 'number'
-    || typeof active.project.name !== 'string' || typeof active.project.goal !== 'string'
-    || !Array.isArray(active.tasks) || !active.tasks.every(t =>
-      typeof t?.id === 'string' && ['pending', 'deferred', 'done'].includes(t.status))
-  )) throw new Error('Некорректный проект')
 }
 
 export function currentSession({ demo, personal }: HomeStore): ProjectSession {
   return demo ?? personal
 }
 
-export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'setItem'> = () => window.localStorage) {
+export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>> = () => window.localStorage) {
   let personal: PersistedState = { version: 1 }
   let storageError: HomeStore['storageError'] = null
   try {
@@ -111,6 +77,49 @@ export function createHomeStore(getStorage: () => Pick<Storage, 'getItem' | 'set
         const tasks = active.tasks.filter(task => task.id !== id)
         tasks.push({ id, status })
         saveSession({ ...session, active: { ...active, tasks } })
+      },
+      saveCommitment(commitment) {
+        const session = currentSession(get())
+        if (session.active) saveSession({ ...session, active: { ...session.active, commitment } })
+      },
+      saveLaunchResult(launchResult) {
+        const session = currentSession(get())
+        const { active, draft } = session
+        if (!active) return
+        const ready = { publish: true, user: launchResult.users > 0 }
+        const answers = { ...active.answers, ready: { ...active.answers.ready, ...ready } }
+        delete answers.targetDate
+        const tasks = retainTaskStatuses(active, { project: active.project, answers })
+          .filter(({ id }) => !id.startsWith('P-') && !(id.startsWith('U') && (ready.user || id === 'U3')))
+        const updated = { ...session, active: { ...active, answers, tasks, launchResult } }
+        if (draft && draft.project.platform === active.project.platform) {
+          const edited = { ...draft.answers, ready: { ...draft.answers.ready, ...ready } }
+          delete edited.targetDate
+          updated.draft = { ...draft, answers: edited, launchResult }
+        }
+        saveSession(updated)
+      },
+      importProject(data) {
+        if (get().demo) return false
+        try {
+          checkHomeData(data)
+          getStorage().setItem(key, JSON.stringify(data))
+          set({ personal: data, storageError: null })
+          return true
+        } catch {
+          return false
+        }
+      },
+      resetProject() {
+        if (get().demo) return
+        try {
+          const storage = getStorage()
+          if (!storage.removeItem) throw new Error('Хранилище недоступно')
+          storage.removeItem(key)
+          set({ personal: { version: 1 }, storageError: null })
+        } catch {
+          set({ storageError: get().storageError ?? 'write' })
+        }
       },
       confirmPurpose() {
         get().setTaskStatus('G', 'done')
