@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { createFinanceTrackerDemo } from '@/data/finance-tracker'
 import { ProjectSummary } from '@/features/dashboard/ProjectSummary'
+import { createHomeStore, currentSession } from '@/store/home'
 import type { ProjectState } from '@/store/types'
 
 const demo = createFinanceTrackerDemo(new Date(2026, 11, 27))
@@ -98,4 +99,46 @@ test('пауза имеет приоритет над возвратом шаг�
     expect(html).not.toContain('Уточнить результат')
     expect(html).not.toContain('aria-current="step"')
   }
+})
+
+test('Finance Tracker с одинаковым названием в демо и личном плане хранит прогресс раздельно', () => {
+  let raw: string | null = null
+  const load = () => createHomeStore(() => ({
+    getItem: () => raw,
+    setItem: (_, value) => { raw = value },
+  }))
+  const store = load()
+  function checkProgress(expected: 6 | 7, source = store) {
+    const state = source.getState()
+    const { active } = currentSession(state)
+    if (!active) throw new Error('В текущей сессии нет проекта')
+    const html = renderToStaticMarkup(
+      <ProjectSummary active={active} isDemo={!!state.demo} editing={false} onEdit={vi.fn()}
+        onPauseChange={state.setPaused} onConfirmPurpose={state.confirmPurpose} onTaskStatus={state.setTaskStatus} />,
+    )
+    expect(html).toContain('Finance Tracker')
+    expect(html).toContain(expected === 6 ? '6 из 12, 50%' : '7 из 12, 58%')
+    const card = html.match(/<article\b.*?<\/article>/)?.[0]
+    expect(card).toContain(expected === 6 ? 'Описать продукт в двух предложениях' : 'Написать три шага первого запуска')
+  }
+
+  const { submitAssessment, enterDemo, exitDemo, setTaskStatus } = store.getState()
+  submitAssessment(demo)
+  checkProgress(6)
+  const personal = raw
+  enterDemo()
+  checkProgress(6)
+  setTaskStatus('C1', 'done')
+  checkProgress(7)
+  expect(raw).toBe(personal)
+  exitDemo()
+  checkProgress(6)
+  setTaskStatus('C1', 'done')
+  checkProgress(7, load())
+  enterDemo()
+  checkProgress(6)
+  exitDemo()
+  checkProgress(7)
+  setTaskStatus('C1', 'pending')
+  checkProgress(6, load())
 })
