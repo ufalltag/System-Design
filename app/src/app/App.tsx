@@ -1,3 +1,4 @@
+import { ProjectData } from './ProjectData'
 import { useState } from 'react'
 import { useStore } from 'zustand'
 import { ArrowLeft } from 'lucide-react'
@@ -9,7 +10,7 @@ import { ProjectStart } from '@/features/onboarding/ProjectStart'
 import { DemoBar, screenAfterDemo } from './DemoBar'
 import { createHomeStore, currentSession } from '@/store/home'
 
-type Screen = 'home' | 'draft' | 'plan' | 'result'
+type Screen = 'home' | 'draft' | 'plan'
 
 export function App() {
   const [store] = useState(createHomeStore)
@@ -18,7 +19,7 @@ export function App() {
   const session = currentSession(state)
   const [screen, navigate] = useState<Screen>('home')
 
-  const editing = screen === 'draft' || screen === 'result'
+  const editing = screen === 'draft'
 
   function open(target: 'plan' | 'draft' | 'demo') {
     if (target === 'demo') {
@@ -39,7 +40,7 @@ export function App() {
       {demo && <DemoBar onExit={leaveDemo} />}
       {storageError && !demo && (
         <p role="alert" className="mx-auto max-w-form p-4 text-sm text-destructive">
-          {storageError === 'read' ? 'Не удалось прочитать данные проекта.' : 'Браузер заблокировал сохранение.'}
+          {storageError === 'read' ? 'Не удалось прочитать данные проекта. Исходная запись сохранена. Сброс доступен в разделе «Данные проекта».' : 'Браузер заблокировал сохранение.'}
           {' '}Изменения доступны только до перезагрузки страницы.
         </p>
       )}
@@ -61,18 +62,33 @@ export function App() {
             </div>
           )}
           {editing && (
-            <ProjectStart draft={draftForEditing(session, screen === 'result' ? 'result' : undefined)} onSave={saveDraft} onFinish={submission => {
+            <ProjectStart draft={draftForEditing(session)} onSave={saveDraft} onFinish={submission => {
               submitAssessment(submission)
               navigate('plan')
             }} />
           )}
           {screen === 'plan' && session.active && (
             <ProjectSummary isDemo={!!demo} active={session.active} editing={!!session.draft}
-              onEdit={mode => navigate(mode ?? 'draft')} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
+              actions={state} onEdit={mode => {
+                const draft = draftForEditing(session)
+                if (mode === 'deadline' && draft && !session.draft) saveDraft({ ...draft, step: 4 })
+                navigate('draft')
+              }} onPauseChange={setPaused} onConfirmPurpose={confirmPurpose}
               onTaskStatus={setTaskStatus} />
           )}
         </main>
       )}
+      {!demo && <ProjectData personal={state.personal} damaged={storageError === 'read'} replace={data => {
+        if (data) {
+          if (!state.importProject(data)) return false
+        } else {
+          state.resetProject()
+          if (store.getState().storageError) return false
+        }
+        navigate('home')
+        window.scrollTo(0, 0)
+        return true
+      }} />}
     </>
   )
 }
