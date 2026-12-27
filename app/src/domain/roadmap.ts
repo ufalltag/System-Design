@@ -1,28 +1,40 @@
 import { taskTemplates } from '@/data/task-templates'
 import type { Assessment, Blocker, Roadmap, RoadmapGenerator, Stage, Task, TaskTemplate } from './types'
 
-const preferredStages: Partial<Record<Blocker, Stage[]>> = {
-  technical: ['core', 'test'],
-  boring: ['copy', 'design'],
-  audience: ['user'],
+const priorities: Partial<Record<Blocker, { stages: Stage[]; reason: string }>> = {
+  technical: { stages: ['core', 'test'], reason: 'Проверка основного сценария поможет найти место сбоя.' },
+  boring: { stages: ['copy', 'design'], reason: 'Начни с небольшой задачи по оформлению или тексту.' },
+  audience: { stages: ['user'], reason: 'Этот шаг поможет получить отклик от первого пользователя.' },
 }
 
-function chooseNext(available: TaskTemplate[], answers: Assessment, published: boolean): TaskTemplate | undefined {
+type Recommendation = { task: TaskTemplate; reason: string }
+type PlanResult = Roadmap & { error?: string; recommendation?: Recommendation }
+
+function chooseNext(available: TaskTemplate[], answers: Assessment, published: boolean): Recommendation | undefined {
+  if (!available.length) return
   const purpose = available.find(task => task.stage === 'purpose')
-  if (purpose) return purpose
+  if (purpose) return { task: purpose, reason: 'Сначала реши, стоит ли продолжать проект.' }
 
   const fitting = available.filter(task => task.minutes <= answers.minutes)
   if (!fitting.length) {
-    return [...available].sort((a, b) => a.minutes - b.minutes)[0]
+    const shortest = available.reduce((best, task) => task.minutes < best.minutes ? task : best)
+    return {
+      task: shortest,
+      reason: `Сегодня есть ${answers.minutes} мин. На весь шаг нужно больше времени. Сегодня можно сделать только первую часть.`,
+    }
   }
 
-  const preferred = preferredStages[answers.blocker] ?? []
-  return (published && fitting.find(task => task.stage === 'user'))
-    || fitting.find(task => task.stage !== 'purpose' && preferred.includes(task.stage))
-    || fitting[0]
-}
+  const userStep = published && fitting.find(task => task.stage === 'user')
+  if (userStep) return { task: userStep, reason: 'Проект опубликован. Теперь важно узнать, как им пользуются.' }
 
-type PlanResult = Roadmap & { error?: string }
+  const priority = priorities[answers.blocker]
+  if (priority) {
+    const match = fitting.find(task => task.stage !== 'purpose' && priority.stages.includes(task.stage))
+    if (match) return { task: match, reason: priority.reason }
+  }
+
+  return { task: fitting[0], reason: 'Это первый доступный шаг, на который сегодня хватит времени.' }
+}
 
 export const generateRoadmap = ((project, answers, previous): PlanResult => {
   const selected = taskTemplates.filter(({ platforms, stage }) =>
@@ -62,6 +74,6 @@ export const generateRoadmap = ((project, answers, previous): PlanResult => {
   return {
     tasks,
     percent: Math.round(done.size * 100 / tasks.length),
-    ...(next && { nextId: next.id }),
+    ...(next && { nextId: next.task.id, recommendation: next }),
   }
 }) satisfies RoadmapGenerator

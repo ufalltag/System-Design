@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { CheckCircle2, Circle, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
+import { generateRoadmap } from '@/domain/roadmap'
 import type { ProjectState } from '@/store/types'
 import { blockers, platforms, readinessStages } from './assessment'
 
@@ -12,7 +13,8 @@ interface SummaryProps {
 }
 
 export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
-  const { project, answers, launchResult, tasks } = active
+  const { project, answers, launchResult } = active
+  const { tasks, recommendation, error } = generateRoadmap(project, answers, active.tasks)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
   const platform = platforms.find(([key]) => key === project.platform)?.[1]
@@ -27,6 +29,24 @@ export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
         {project.description && <p className="mt-2 text-muted-foreground">{project.description}</p>}
       </div>
       {active.paused && <p>Проект на паузе</p>}
+      {error ? <p role="alert" className="text-destructive">{error}</p> : (
+        <Progress completed={tasks.filter(task => task.status === 'done').length} total={tasks.length} />
+      )}
+      {!active.paused && recommendation && (
+        <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-primary-hover">
+            <span>Задача на сегодня</span>
+            <span className="rounded-md bg-accent px-2 py-1 tabular-nums">{recommendation.task.minutes} мин</span>
+          </div>
+          <h2>{recommendation.task.title}</h2>
+          <p>{recommendation.task.outcome}</p>
+          <p className="text-sm text-muted-foreground">{recommendation.reason}</p>
+          <div className="border-t border-border pt-3">
+            <p className="mb-1 text-sm font-medium text-primary-hover">Первое действие</p>
+            <p>{recommendation.task.steps[0]}</p>
+          </div>
+        </article>
+      )}
       <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 wrap-anywhere">
         <div>
           <dt className="text-sm text-muted-foreground">Цель проекта</dt>
@@ -51,9 +71,6 @@ export function ProjectSummary({ active, editing, onEdit }: SummaryProps) {
           <dd>{launchResult.users}</dd>
         </div>}
       </dl>
-      {tasks.length > 0 && (
-        <Progress completed={tasks.filter(task => task.status === 'done').length} total={tasks.length} />
-      )}
       <div>
         <h2>Готовность по анкете</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
