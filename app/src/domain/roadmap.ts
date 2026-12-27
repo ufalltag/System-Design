@@ -25,12 +25,26 @@ function chooseNext(available: TaskTemplate[], answers: Assessment, published: b
 type PlanResult = Roadmap & { error?: string }
 
 export const generateRoadmap = ((project, answers, previous): PlanResult => {
-  const templates = taskTemplates.filter(({ platforms, stage }) =>
+  const selected = taskTemplates.filter(({ platforms, stage }) =>
     (platforms === 'all' || platforms.includes(project.platform))
     && (stage !== 'purpose' || answers.blocker === 'purpose'),
   )
-  if (!templates.length) {
+  if (!selected.length) {
     return { tasks: [], percent: 0, error: 'Ошибка конфигурации — каталог задач пуст.' }
+  }
+
+  const publications = selected.filter(template => template.stage === 'publish')
+  if (publications.length !== 1) {
+    return { tasks: [], percent: 0, error: 'Ошибка конфигурации — для платформы нужен ровно один вариант публикации.' }
+  }
+  const publication = publications[0].id
+  const templates = selected.map(template => ({
+    ...template,
+    requires: template.requires.map(id => id === 'P' ? publication : id),
+  }))
+  const ids = new Set(templates.map(template => template.id))
+  if (templates.some(template => template.requires.some(id => !ids.has(id)))) {
+    return { tasks: [], percent: 0, error: 'Ошибка конфигурации — в плане отсутствует обязательный шаг.' }
   }
 
   const saved = new Map(previous.map(task => [task.id, task.status]))
@@ -40,10 +54,8 @@ export const generateRoadmap = ((project, answers, previous): PlanResult => {
   })
 
   const done = new Set(tasks.filter(task => task.status === 'done').map(task => task.id))
-  const publication = `P-${project.platform}`
-  const available = templates.filter((template, index) =>
-    tasks[index].status === 'pending'
-    && template.requires.every(id => done.has(id === 'P' ? publication : id)),
+  const available = templates.filter(({ requires }, index) =>
+    tasks[index].status === 'pending' && requires.every(id => done.has(id)),
   )
   const next = chooseNext(available, answers, done.has(publication))
 
