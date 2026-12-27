@@ -6,13 +6,14 @@ import type { Platform, Task } from '@/domain/types'
 import { readinessStages } from '@/features/onboarding/assessment'
 
 interface StageListProps {
+  currentId?: string
   platform: Platform
   tasks: Task[]
   paused: boolean
   onUndo: (id: string) => void
 }
 
-export function StageList({ platform, tasks, paused, onUndo }: StageListProps) {
+export function StageList({ currentId, platform, tasks, paused, onUndo }: StageListProps) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const [selectedId, select] = useState<string>()
@@ -43,7 +44,9 @@ export function StageList({ platform, tasks, paused, onUndo }: StageListProps) {
               </h3>
               <ul className="divide-y divide-border px-1">
                 {group.map(task => (
-                  <li key={task.id}>
+                  <li key={task.id} aria-current={task.id === currentId ? 'step' : undefined}
+                    className={task.id === currentId ? 'rounded-md bg-accent text-primary-hover' : undefined}>
+                    {task.id === currentId && <span className="block px-3 pt-2 text-sm font-medium">Сегодня</span>}
                     <TaskRow task={task} onOpen={select} />
                   </li>
                 ))}

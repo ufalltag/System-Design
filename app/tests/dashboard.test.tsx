@@ -21,7 +21,7 @@ test('Finance Tracker показывает цель, срок и 12 шагов �
   expect(html).toContain('<time dateTime="2027-01-03">03.01.2027</time>')
   expect(html).toContain('6 из 12, 50%')
   expect(html.match(/<h3 /g)).toHaveLength(6)
-  expect(html.match(/<li>/g)).toHaveLength(12)
+  expect(html.match(/<li\b/g)).toHaveLength(12)
   const headings = [...html.matchAll(/<h3 [^>]+>(.*?)<span [^>]+>(.*?)<\/span>/g)]
   expect(headings.map(([, title, count]) => [title, count])).toEqual([
     ['Основная функция', '2 из 2'], ['Проверка', '2 из 2'], ['Оформление', '2 из 2'],
@@ -51,6 +51,6 @@ test('пересмотр цели добавляет отдельный этап
   const html = render({ answers: { ...demo.answers, blocker: 'purpose' }, paused: true })
   expect(html).toContain('6 из 13, 46%')
   expect(html.match(/<h3 /g)).toHaveLength(7)
-  expect(html.match(/<li>/g)).toHaveLength(13)
+  expect(html.match(/<li\b/g)).toHaveLength(13)
   expect(html).toContain('Проект на паузе')
 })

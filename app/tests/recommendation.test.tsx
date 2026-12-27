@@ -56,3 +56,41 @@ test('показан один шаг, на паузе и при заблокир
   const tasks: Task[] = [{ id: 'C1', status: 'deferred' }, { id: 'U1', status: 'deferred' }]
   expect(summary({ tasks })).not.toContain('Задача на сегодня')
 })
+
+test.each([
+  ['C1', []],
+  ['C2', [{ id: 'C1', status: 'done' }]],
+  ['U1', [{ id: 'C1', status: 'deferred' }]],
+] as const)('рекомендация %s выделена ровно один раз в плане и объяснена в карточке', (id, statuses) => {
+  const tasks = [...statuses]
+  const html = summary({ tasks })
+  const { recommendation } = generateRoadmap(project, answers, tasks)
+  expect(recommendation?.task.id).toBe(id)
+  const cards = html.match(/<article\b.*?<\/article>/g) ?? []
+  expect(cards).toHaveLength(1)
+  const { task, reason } = recommendation!
+  for (const text of ['Задача на сегодня', task.title, 'Ожидаемый результат', task.outcome,
+    'Почему этот шаг', reason, `${task.minutes} мин`, task.steps[0]]) {
+    expect(cards[0]).toContain(text)
+  }
+  expect(html.match(/aria-current="step"/g)).toHaveLength(1)
+  expect(html.match(/<li [^>]*aria-current="step".*?<\/li>/)?.[0]).toContain(task.title)
+})
+
+test('на паузе, после завершения и при недоступных шагах выделения нет', () => {
+  const allDone = generateRoadmap(project, answers, []).tasks.map(({ id }) => ({ id, status: 'done' as const }))
+  const blocked: Task[] = [{ id: 'C1', status: 'deferred' }, { id: 'U1', status: 'deferred' }]
+  for (const html of [summary({ paused: true }), summary({ tasks: allDone }), summary({ tasks: blocked })]) {
+    expect(html).not.toContain('aria-current="step"')
+    expect(html).not.toContain('<article')
+  }
+})
+
+test('при потере интереса только пересмотр цели становится задачей на сегодня', () => {
+  const html = summary({ answers: { ...answers, blocker: 'purpose' } })
+  expect(html.match(/Задача на сегодня/g)).toHaveLength(1)
+  expect(html).toContain('Эта цель всё ещё важна?')
+  expect(html).toContain('Почему этот шаг')
+  expect(html).toContain('Ожидаемый результат')
+  expect(html.match(/aria-current="step"/g)).toHaveLength(1)
+})

@@ -3,6 +3,7 @@ import { CalendarDays, Pause, Pencil, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Progress } from '@/components/ui/progress'
+import { TodayTask } from './TodayTask'
 import { StageList } from './StageList'
 import { generateRoadmap } from '@/domain/roadmap'
 import type { ProjectState, ProjectStore } from '@/store/types'
@@ -20,9 +21,11 @@ interface SummaryProps {
 
 export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange, onConfirmPurpose, onTaskStatus }: SummaryProps) {
   const { project, answers, launchResult } = active
-  const { tasks, recommendation, error } = generateRoadmap(project, answers, active.tasks)
+  const plan = generateRoadmap(project, answers, active.tasks)
+  const { tasks, error } = plan
+  const recommendation = active.paused ? undefined : plan.recommendation
   const completed = tasks.filter(task => task.status === 'done')
-  const reviewing = !active.paused && recommendation?.task.stage === 'purpose'
+  const reviewing = recommendation?.task.stage === 'purpose'
   const pauseButton = (
     <Button variant="outline" onClick={() => onPauseChange(true)}>
       <Pause aria-hidden="true" />Поставить на паузу
@@ -83,41 +86,34 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
       )}
       <div className="grid items-start gap-6 md:grid-cols-[2fr_3fr]">
         <div className="grid min-w-0 gap-5">
-          {reviewing && (
-            <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
-              <p className="text-sm font-medium text-primary-hover">Пересмотр цели · {recommendation.task.minutes} мин</p>
-              <h2>Эта цель всё ещё важна?</h2>
-              <blockquote className="border-l-2 border-primary pl-3 wrap-anywhere">{project.goal}</blockquote>
-              <p className="text-sm text-muted-foreground">
-                Вспомни, кому хочешь показать проект и что хочешь узнать. Если сейчас это неактуально,
-                можно взять паузу и вернуться позже.
-              </p>
-              <Button onClick={onConfirmPurpose}>Цель актуальна, продолжить</Button>
-              {editButton}
-              {pauseButton}
-            </article>
-          )}
-          {!active.paused && !reviewing && recommendation && (
-            <article className="grid gap-3 rounded-lg border border-primary/30 bg-card p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-primary-hover">
-                <span>Задача на сегодня</span>
-                <span className="rounded-md bg-accent px-2 py-1 tabular-nums">{recommendation.task.minutes} мин</span>
-              </div>
-              <h2>{recommendation.task.title}</h2>
-              <p>{recommendation.task.outcome}</p>
-              <p className="text-sm text-muted-foreground">{recommendation.reason}</p>
-              <div className="border-t border-border pt-3">
-                <p className="mb-1 text-sm font-medium text-primary-hover">Первое действие</p>
-                <p>{recommendation.task.steps[0]}</p>
-              </div>
-              {isDemo && recommendation.task.id === 'C1' && (
+          {recommendation && (
+            <TodayTask key={recommendation.task.id} recommendation={recommendation}>
+              {reviewing ? (
                 <>
-                  <Field label="Что умеет твой проект?" defaultValue={project.description} />
-                  <Field label="Что попросишь попробовать?" defaultValue="Добавь покупку и расскажи, легко ли найти итог за неделю." />
+                  <div className="border-t border-border pt-3">
+                    <p className="mb-2 font-medium">Эта цель всё ещё важна?</p>
+                    <blockquote className="border-l-2 border-primary pl-3 wrap-anywhere">{project.goal}</blockquote>
+                  </div>
+                  <Button onClick={onConfirmPurpose}>Цель актуальна, продолжить</Button>
+                  {editButton}
+                  {pauseButton}
+                </>
+              ) : (
+                <>
+                  <div className="border-t border-border pt-3">
+                    <p className="mb-1 text-sm font-medium text-primary-hover">Первое действие</p>
+                    <p>{recommendation.task.steps[0]}</p>
+                  </div>
+                  {isDemo && recommendation.task.id === 'C1' && (
+                    <>
+                      <Field label="Что умеет твой проект?" defaultValue={project.description} />
+                      <Field label="Что попросишь попробовать?" defaultValue="Добавь покупку и расскажи, легко ли найти итог за неделю." />
+                    </>
+                  )}
+                  <Button onClick={() => completeTask(recommendation.task.id)}>Выполнено</Button>
                 </>
               )}
-              <Button onClick={() => completeTask(recommendation.task.id)}>Выполнено</Button>
-            </article>
+            </TodayTask>
           )}
           <dl className="grid gap-3 text-sm wrap-anywhere">
             <div>
@@ -136,7 +132,7 @@ export function ProjectSummary({ isDemo, active, editing, onEdit, onPauseChange,
             </div>
           )}
         </div>
-        {!error && <StageList platform={project.platform} tasks={tasks} paused={active.paused}
+        {!error && <StageList currentId={recommendation?.task.id} platform={project.platform} tasks={tasks} paused={active.paused}
           onUndo={id => onTaskStatus(id, 'pending')} />}
       </div>
     </section>

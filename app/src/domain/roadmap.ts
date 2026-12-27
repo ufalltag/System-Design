@@ -3,24 +3,24 @@ import type { Assessment, Blocker, Project, Roadmap, RoadmapGenerator, Stage, Ta
 
 const priorities: Partial<Record<Blocker, { stages: Stage[]; reason: string }>> = {
   technical: { stages: ['core', 'test'], reason: 'Проверка основного сценария поможет найти место сбоя.' },
-  boring: { stages: ['copy', 'design'], reason: 'Начни с небольшой задачи по оформлению или тексту.' },
+  boring: { stages: ['copy', 'design'], reason: 'Если трудно взяться за оформление или текст, начни с одного короткого действия.' },
   audience: { stages: ['user'], reason: 'Этот шаг поможет получить отклик от первого пользователя.' },
 }
 
-type Recommendation = { task: TaskTemplate; reason: string }
+export type Recommendation = { task: TaskTemplate; reason: string }
 type PlanResult = Roadmap & { error?: string; recommendation?: Recommendation }
 
 function chooseNext(available: TaskTemplate[], answers: Assessment, published: boolean): Recommendation | undefined {
   if (!available.length) return
   const purpose = available.find(task => task.stage === 'purpose')
-  if (purpose) return { task: purpose, reason: 'Сначала реши, стоит ли продолжать проект.' }
+  if (purpose) return { task: purpose, reason: 'Когда интерес пропал, полезно сначала решить, кому и зачем ты хочешь показать проект.' }
 
   const fitting = available.filter(task => task.minutes <= answers.minutes)
   if (!fitting.length) {
     const shortest = available.reduce((best, task) => task.minutes < best.minutes ? task : best)
     return {
       task: shortest,
-      reason: `Сегодня есть ${answers.minutes} мин. На весь шаг нужно больше времени. Сегодня можно сделать только первую часть.`,
+      reason: `Сегодня есть ${answers.minutes} мин. Это самый короткий доступный шаг. Начни с первого действия, остальное можно закончить позже.`,
     }
   }
 
@@ -30,7 +30,12 @@ function chooseNext(available: TaskTemplate[], answers: Assessment, published: b
   const priority = priorities[answers.blocker]
   if (priority) {
     const match = fitting.find(task => task.stage !== 'purpose' && priority.stages.includes(task.stage))
-    if (match) return { task: match, reason: priority.reason }
+    if (match) {
+      const reason = match.id === 'C1'
+        ? 'Короткое описание пригодится для приглашения. Двух предложений хватит для первого показа.'
+        : priority.reason
+      return { task: match, reason }
+    }
   }
 
   return { task: fitting[0], reason: 'Это первый доступный шаг, на который сегодня хватит времени.' }
